@@ -1,0 +1,38 @@
+.list {
+  width: 100%;
+
+  // As tall as its rows, up to the space left in the window (below the page
+  // header, title and table header), but never shorter than a usable size.
+  // Only scrolls, and only shows a scrollbar, when the rows don't fit.
+  height: min(var(--rows-height), max(320px, calc(100vh - 22rem)));
+  height: min(var(--rows-height), max(320px, calc(100dvh - 22rem)));
+
+  // Thin scrollbar in the theme's colors (Firefox, Chrome 121+).
+  scrollbar-width: thin;
+  scrollbar-color: var(--border) transparent;
+}
+
+.row {
+  display: grid;
+
+  color: var(--text-h);
+
+  transition: background-color 0.15s ease;
+
+  &:hover {
+    background: var(--surface-hover);
+  }
+}
+
+// Rows render in order, so this draws a line between rows but none under
+// the last one, where the table's own border already is.
+.row + .row {
+  border-top: 1px solid var(--border);
+}
+
+.empty {
+  padding: var(--space-6) var(--space-3);
+
+  text-align: center;
+  color: var(--text-muted);
+}

@@ -1,0 +1,72 @@
+.header {
+  // Same width as the body's scrollbar, so the columns line up.
+  padding-right: var(--table-scrollbar-width, 0px);
+
+  background: var(--surface-raised);
+  border-bottom: 1px solid var(--border);
+}
+
+.headerRow,
+.filterRow {
+  display: grid;
+}
+
+.headerRow {
+  min-height: 44px;
+
+  font-weight: 600;
+  color: var(--text-h);
+}
+
+.filterRow {
+  min-height: 48px;
+}
+
+.cell {
+  min-width: 0;
+
+  display: flex;
+  align-items: center;
+
+  padding: 6px 12px;
+
+  border-right: 1px solid var(--border);
+
+  &:last-child {
+    border-right: none;
+  }
+
+  // Compact version of the standard input (see base.css).
+  input {
+    width: 100%;
+    min-width: 0;
+    min-height: var(--control-height-sm);
+    padding: var(--space-1) var(--space-2);
+
+    border-radius: var(--radius-sm);
+  }
+}
+
+.sortButton {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.375rem;
+
+  padding: 0;
+
+  font: inherit;
+  color: inherit;
+  background: none;
+  border: none;
+
+  cursor: pointer;
+
+  &:hover {
+    color: var(--accent);
+  }
+}
+
+// The "can be sorted" arrow is quieter than the active one.
+.sortIdle {
+  opacity: 0.4;
+}
