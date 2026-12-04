@@ -1,0 +1,16 @@
+.link {
+  color: var(--text-h);
+  text-decoration: none;
+
+  transition: color 0.15s ease;
+
+  &:hover {
+    color: var(--accent);
+  }
+}
+
+// The link of the page you're on.
+.active {
+  color: var(--accent);
+  font-weight: 600;
+}

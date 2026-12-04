@@ -1,0 +1,24 @@
+.page {
+  flex: 1;
+
+  display: flex;
+  justify-content: center;
+  align-items: center;
+
+  padding: var(--space-4);
+}
+
+.card {
+  width: 100%;
+  max-width: 24rem;
+  padding: var(--space-8);
+
+  background: var(--surface-raised);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-lg);
+  box-shadow: var(--shadow);
+
+  @media (max-width: 640px) {
+    padding: var(--space-6);
+  }
+}

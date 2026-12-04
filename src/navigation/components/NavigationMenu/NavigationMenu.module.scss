@@ -1,0 +1,27 @@
+.container {
+  position: relative;
+}
+
+.trigger {
+  min-width: var(--control-height);
+  min-height: var(--control-height);
+  padding: var(--space-2);
+
+  color: var(--text-h);
+  background: transparent;
+
+  border: none;
+  border-radius: var(--radius);
+
+  cursor: pointer;
+
+  transition: background-color 0.15s ease;
+}
+
+.trigger:hover {
+  background: var(--surface-hover);
+}
+
+.open {
+  background: var(--surface-active);
+}
