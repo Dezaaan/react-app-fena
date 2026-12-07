@@ -12,7 +12,6 @@ import { Pagination } from "@/shared/components/Pagination/Pagination";
 import { Table } from "@/shared/components/Table/Table";
 import { useTableUrlState } from "@/shared/components/Table/useTableUrlState";
 import {
-  CATEGORY_FILTER_OPTIONS,
   DEFAULT_PRODUCT_PAGE_SIZE,
   DEFAULT_PRODUCT_SORT,
   PRODUCT_FILTER_KEYS,
@@ -74,7 +73,6 @@ const summary = (products: AnyPaginated<Product>) => {
  */
 export const ProductsTable = ({ products }: ProductsTableProps) => {
   const pageSizeId = useId();
-  const categoryId = useId();
   const {
     filters,
     onFilterChange,
@@ -101,34 +99,14 @@ export const ProductsTable = ({ products }: ProductsTableProps) => {
   return (
     <div className={styles.productsTable}>
       <div className={styles.toolbar}>
-        <div className={styles.filters}>
-          <input
-            type="search"
-            aria-label="Search products"
-            placeholder="Search name or description"
-            className={styles.search}
-            value={filters.search ?? ""}
-            onChange={(event) => onFilterChange("search", event.target.value)}
-          />
-
-          <label htmlFor={categoryId} className={styles.select}>
-            Category
-            <select
-              id={categoryId}
-              value={filters.category ?? ""}
-              onChange={(event) =>
-                onFilterChange("category", event.target.value)
-              }
-            >
-              <option value="">All</option>
-              {CATEGORY_FILTER_OPTIONS.map((option) => (
-                <option key={option.value} value={option.value}>
-                  {option.label}
-                </option>
-              ))}
-            </select>
-          </label>
-        </div>
+        <input
+          type="search"
+          aria-label="Search products"
+          placeholder="Search name or description"
+          className={styles.search}
+          value={filters.search ?? ""}
+          onChange={(event) => onFilterChange("search", event.target.value)}
+        />
 
         {/* Announced when the results change. */}
         <p role="status" className={styles.status}>

@@ -1,5 +1,6 @@
 import { TABLE_PARAMS } from "@/shared/components/Table/useTableUrlState";
 import type {
+  ProductAvailability,
   ProductCategoryFilter,
   ProductSortField,
   ProductsQuery,
@@ -16,7 +17,13 @@ export const DEFAULT_PRODUCT_SORT = {
 } as const satisfies { columnId: ProductSortField; order: SortOrder };
 
 /** URL parameters edited by the filter inputs; also sent to the API. */
-export const PRODUCT_FILTER_KEYS = ["search", "name", "category"] as const;
+export const PRODUCT_FILTER_KEYS = [
+  "search",
+  "name",
+  "description",
+  "category",
+  "availability",
+] as const;
 
 export const CATEGORY_FILTER_OPTIONS: {
   value: ProductCategoryFilter;
@@ -27,11 +34,24 @@ export const CATEGORY_FILTER_OPTIONS: {
   { value: "none", label: "No category" },
 ];
 
+/** Same words as the stock column shows. */
+export const AVAILABILITY_FILTER_OPTIONS: {
+  value: ProductAvailability;
+  label: string;
+}[] = [
+  { value: "in_stock", label: "In stock" },
+  { value: "backorder", label: "Backorder" },
+  { value: "sold_out", label: "Sold out" },
+];
+
 const SORT_FIELDS: readonly string[] = ["name", "inStock"];
 
 const CATEGORY_FILTERS: readonly string[] = CATEGORY_FILTER_OPTIONS.map(
   (option) => option.value,
 );
+
+const AVAILABILITY_FILTERS: readonly string[] =
+  AVAILABILITY_FILTER_OPTIONS.map((option) => option.value);
 
 // The backend's cursors are base64url. Anything else can't be one, so it
 // isn't sent.
@@ -64,6 +84,7 @@ export const productsQueryFromUrl = (
   const sortBy = params.get(TABLE_PARAMS.sortBy) ?? "";
   const sortOrder = params.get(TABLE_PARAMS.sortOrder);
   const category = params.get("category") ?? "";
+  const availability = params.get("availability") ?? "";
 
   if (cursor && CURSOR_PATTERN.test(cursor)) {
     return { cursor, pageSize };
@@ -74,8 +95,12 @@ export const productsQueryFromUrl = (
     pageSize,
     search: text(params.get("search")),
     name: text(params.get("name")),
+    description: text(params.get("description")),
     category: CATEGORY_FILTERS.includes(category)
       ? (category as ProductCategoryFilter)
+      : undefined,
+    availability: AVAILABILITY_FILTERS.includes(availability)
+      ? (availability as ProductAvailability)
       : undefined,
     sortBy: SORT_FIELDS.includes(sortBy)
       ? (sortBy as ProductSortField)

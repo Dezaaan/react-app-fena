@@ -31,6 +31,12 @@ export type ProductSortField = "name" | "inStock";
 /** "none": products without a category. */
 export type ProductCategoryFilter = ProductCategory | "none";
 
+/**
+ * in_stock: stock above 0. backorder: none in stock but still sold.
+ * sold_out: none in stock and not sold.
+ */
+export type ProductAvailability = "in_stock" | "backorder" | "sold_out";
+
 /** GET /products query. Every field is optional; the backend has defaults. */
 export type ProductsQuery = {
   /** 1-based, default 1. Not sent together with `cursor`. */
@@ -47,7 +53,10 @@ export type ProductsQuery = {
   search?: string;
   /** Matches the name, case-insensitive. Not counted. */
   name?: string;
+  /** Matches the description, case-insensitive. Not counted. */
+  description?: string;
   category?: ProductCategoryFilter;
+  availability?: ProductAvailability;
   /** Default "name". */
   sortBy?: ProductSortField;
   /** Default "asc". */

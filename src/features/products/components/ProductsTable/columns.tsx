@@ -1,5 +1,9 @@
 import type { TableColumn } from "@/shared/components/Table/types";
 import { formatMoney, type Currency } from "@/shared/utils/formatMoney";
+import {
+  AVAILABILITY_FILTER_OPTIONS,
+  CATEGORY_FILTER_OPTIONS,
+} from "@/features/products/helpers/productsQuery";
 import type { Product } from "@/features/products/types";
 import styles from "./ProductsTable.module.scss";
 
@@ -36,7 +40,8 @@ const stock = ({ inStock, allowSellingWhenOutOfStock }: Product) => {
 };
 
 // Filters and sorting run on the server, so only what the API supports is
-// searchable (name) or sortable (name, stock).
+// filtered (name, description, category, availability) or sortable (name,
+// stock). Prices have no filter: a text match means nothing for a number.
 export const columns: TableColumn<Product>[] = [
   {
     id: "name",
@@ -51,12 +56,15 @@ export const columns: TableColumn<Product>[] = [
     header: "Description",
     accessor: "shortDescription",
     width: "minmax(180px, 3fr)",
+    searchable: true,
+    filterKey: "description",
   },
   {
     id: "category",
     header: "Category",
     accessor: "category",
-    width: "minmax(110px, 1fr)",
+    width: "minmax(130px, 1fr)",
+    filterOptions: CATEGORY_FILTER_OPTIONS,
     render: (_value, product) =>
       product.category ? (
         CATEGORY_LABELS[product.category]
@@ -82,8 +90,11 @@ export const columns: TableColumn<Product>[] = [
     id: "inStock",
     header: "In stock",
     accessor: "inStock",
-    width: "minmax(110px, 1fr)",
+    width: "minmax(130px, 1fr)",
     sortable: true,
+    // Whether it can be ordered, rather than an exact count.
+    filterOptions: AVAILABILITY_FILTER_OPTIONS,
+    filterKey: "availability",
     render: (_value, product) => stock(product),
   },
 ];
