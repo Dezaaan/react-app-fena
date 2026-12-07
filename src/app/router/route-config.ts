@@ -2,6 +2,7 @@ import type { RouteConfig } from "./types";
 import { ROUTES } from "./routes";
 import { loginAction, loginLoader } from "@/features/auth/routes/login";
 import { profileLoader } from "@/features/auth/routes/profile";
+import { productsPageLoader } from "@/features/products/loaders/productsPageLoader";
 
 const applicationRoutes = [
   {
@@ -20,6 +21,22 @@ const applicationRoutes = [
     },
   },
   {
+    path: ROUTES.PRODUCTS,
+    page: () => import("@/pages/Products/ProductsPage"),
+    loader: productsPageLoader,
+    layout: "application",
+    meta: {
+      title: "Products",
+      description: "Browse the products customers can order.",
+      navigation: {
+        label: "Products",
+        order: 2,
+        placement: "nav",
+        visible: true,
+      },
+    },
+  },
+  {
     path: ROUTES.ABOUT,
     page: () => import("@/pages/About/AboutPage"),
     content: () => import("@/pages/About/about.content"),
@@ -29,7 +46,7 @@ const applicationRoutes = [
       description: "Learn more about our company.",
       navigation: {
         label: "About",
-        order: 2,
+        order: 3,
         placement: "nav",
         visible: true,
       },
@@ -45,7 +62,7 @@ const applicationRoutes = [
       description: "Get in touch with us.",
       navigation: {
         label: "Contact",
-        order: 3,
+        order: 4,
         placement: "nav",
         visible: true,
       },
@@ -62,7 +79,7 @@ const applicationRoutes = [
       description: "Your account and what you can do.",
       navigation: {
         label: "Profile",
-        order: 4,
+        order: 5,
         placement: "menu",
         visible: true,
       },
@@ -78,7 +95,7 @@ const applicationRoutes = [
       description: "Application settings.",
       navigation: {
         label: "Settings",
-        order: 5,
+        order: 6,
         placement: "menu",
         visible: true,
       },
