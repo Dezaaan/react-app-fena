@@ -24,7 +24,7 @@ const labels = (
 
 describe("useNavigationItems", () => {
   it("returns visible nav routes sorted by order", () => {
-    expect(labels("nav")).toEqual(["Home", "About", "Contact"]);
+    expect(labels("nav")).toEqual(["Home", "Products", "About", "Contact"]);
   });
 
   it("returns visible menu routes sorted by order", () => {
