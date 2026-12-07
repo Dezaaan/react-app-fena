@@ -7,6 +7,7 @@ import {
 } from "@/shared/api/pagination";
 import type {
   Product,
+  ProductAvailability,
   ProductCategoryFilter,
   ProductSortField,
 } from "@/features/products/types";
@@ -16,7 +17,8 @@ import type {
  * products.cursor.ts and the Postgres repository): validated query,
  * case-insensitive "contains" search, sorting with ties broken by id, then
  * one page, by number or after a cursor. Page-number answers count up to
- * MAX_COUNTED_PRODUCTS, except with search or name, which aren't counted.
+ * MAX_COUNTED_PRODUCTS, except with a text filter (search, name or
+ * description), which isn't counted.
  */
 
 /** The backend stops counting here; totals above it are "1,000+". */
@@ -29,6 +31,19 @@ const CATEGORY_FILTERS: ProductCategoryFilter[] = [
   "electronics",
   "none",
 ];
+
+const AVAILABILITY_FILTERS: ProductAvailability[] = [
+  "in_stock",
+  "backorder",
+  "sold_out",
+];
+
+const availabilityOf = (product: Product): ProductAvailability =>
+  product.inStock > 0
+    ? "in_stock"
+    : product.allowSellingWhenOutOfStock
+      ? "backorder"
+      : "sold_out";
 
 type FieldErrors = Record<string, string[]>;
 
@@ -54,7 +69,9 @@ type ProductsCursor = {
   sortOrder: "asc" | "desc";
   search?: string;
   name?: string;
+  description?: string;
   category?: ProductCategoryFilter;
+  availability?: ProductAvailability;
   value: string | number;
   id: string;
 };
@@ -135,6 +152,7 @@ export const queryProducts = (
   const sortByParam = params.get("sortBy");
   const sortOrderParam = params.get("sortOrder");
   const categoryParam = params.get("category");
+  const availabilityParam = params.get("availability");
 
   if (sortByParam !== null && !SORT_FIELDS.includes(sortByParam as never)) {
     errors.sortBy = ["Invalid option"];
@@ -151,6 +169,12 @@ export const queryProducts = (
     !CATEGORY_FILTERS.includes(categoryParam as never)
   ) {
     errors.category = ["Invalid option"];
+  }
+  if (
+    availabilityParam !== null &&
+    !AVAILABILITY_FILTERS.includes(availabilityParam as never)
+  ) {
+    errors.availability = ["Invalid option"];
   }
 
   const formErrors =
@@ -173,7 +197,11 @@ export const queryProducts = (
     sortOrder: (sortOrderParam ?? undefined) as "asc" | "desc" | undefined,
     search: trimmed(params.get("search")),
     name: trimmed(params.get("name")),
+    description: trimmed(params.get("description")),
     category: (categoryParam ?? undefined) as ProductCategoryFilter | undefined,
+    availability: (availabilityParam ?? undefined) as
+      | ProductAvailability
+      | undefined,
   };
 
   let cursor: ProductsCursor | null = null;
@@ -205,20 +233,26 @@ export const queryProducts = (
   const sortOrder = cursor?.sortOrder ?? requested.sortOrder ?? "asc";
   const search = cursor ? cursor.search : requested.search;
   const name = cursor ? cursor.name : requested.name;
+  const description = cursor ? cursor.description : requested.description;
   const category = cursor ? cursor.category : requested.category;
+  const availability = cursor ? cursor.availability : requested.availability;
 
   const lowerSearch = search?.toLowerCase();
   const lowerName = name?.toLowerCase();
+  const lowerDescription = description?.toLowerCase();
   const matching = products.filter(
     (product) =>
       (!lowerSearch ||
         product.name.toLowerCase().includes(lowerSearch) ||
         product.shortDescription.toLowerCase().includes(lowerSearch)) &&
       (!lowerName || product.name.toLowerCase().includes(lowerName)) &&
+      (!lowerDescription ||
+        product.shortDescription.toLowerCase().includes(lowerDescription)) &&
       (!category ||
         (category === "none"
           ? product.category === null
-          : product.category === category)),
+          : product.category === category)) &&
+      (!availability || availabilityOf(product) === availability),
   );
 
   const direction = sortOrder === "asc" ? 1 : -1;
@@ -257,7 +291,9 @@ export const queryProducts = (
           sortOrder,
           ...(search && { search }),
           ...(name && { name }),
+          ...(description && { description }),
           ...(category && { category }),
+          ...(availability && { availability }),
           value: last[sortBy],
           id: last.id,
         })
@@ -268,7 +304,7 @@ export const queryProducts = (
   }
 
   // Text searches aren't counted.
-  if (search || name) {
+  if (search || name || description) {
     return {
       ok: true,
       page: { items, pagination: { page, pageSize, nextCursor } },
