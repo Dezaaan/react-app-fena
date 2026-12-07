@@ -2,7 +2,13 @@ import { delay, http, HttpResponse } from "msw";
 
 import type { LoginCredentials } from "@/features/auth/types";
 import { apiUrl } from "@/shared/api/httpClient";
-import { MOCK_PASSWORD, mockUser, ROLE_PERMISSIONS } from "./data";
+import {
+  MOCK_PASSWORD,
+  mockProducts,
+  mockUser,
+  ROLE_PERMISSIONS,
+} from "./data";
+import { queryProducts } from "./productsQuery";
 import { mockSession } from "./session";
 
 /** The backend's error body: { error: { code, message, details? } }. */
@@ -15,6 +21,27 @@ const apiError = (
 
 const unauthorized = () =>
   apiError(401, "UNAUTHORIZED", "Authentication required");
+
+/** GET /products: one page, or the backend's 400 for an invalid query. */
+const productsResponse = (request: Request) => {
+  const result = queryProducts(
+    mockProducts,
+    new URL(request.url).searchParams,
+  );
+
+  if (result.ok) {
+    return HttpResponse.json(result.page);
+  }
+
+  return apiError(
+    400,
+    result.code,
+    result.message,
+    result.code === "VALIDATION_ERROR"
+      ? { formErrors: result.formErrors, fieldErrors: result.fieldErrors }
+      : undefined,
+  );
+};
 
 /** The logged-in user, with the mock session's role. */
 const currentUser = (email = mockUser.email) => {
@@ -80,6 +107,12 @@ export const handlers = [
   http.post(apiUrl("/auth/logout"), () => {
     mockSession.logOut();
     return new HttpResponse(null, { status: 204 });
+  }),
+
+  // Public, like the real catalogue: no access token needed.
+  http.get(apiUrl("/products"), async ({ request }) => {
+    await delay(100);
+    return productsResponse(request);
   }),
 
 ];
