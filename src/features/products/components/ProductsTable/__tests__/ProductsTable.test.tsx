@@ -118,13 +118,53 @@ describe("Products page", () => {
     const router = await openProducts("/products?page=2");
 
     await userEvent.selectOptions(
-      screen.getByRole("combobox", { name: "Category" }),
+      screen.getByRole("combobox", { name: "Filter by Category" }),
       "No category",
     );
 
     // Desk Lamp, Wall Clock and 12 generated products.
     await waitFor(() => expect(status()).toHaveTextContent(/^14 products$/));
     expect(router.state.location.search).toBe("?category=none");
+  });
+
+  it("filters the stock column by availability", async () => {
+    const router = await openProducts();
+
+    await userEvent.selectOptions(
+      screen.getByRole("combobox", { name: "Filter by In stock" }),
+      "Backorder",
+    );
+
+    await waitFor(() => expect(status()).toHaveTextContent(/^3 products$/));
+    expect(router.state.location.search).toBe("?availability=backorder");
+    expect(names()).toEqual([
+      "Mechanical Keyboard",
+      "Sample Product 01",
+      "Three-Seater Sofa",
+    ]);
+
+    // "All" clears the filter.
+    await userEvent.selectOptions(
+      screen.getByRole("combobox", { name: "Filter by In stock" }),
+      "All",
+    );
+
+    await waitFor(() =>
+      expect(status()).toHaveTextContent("Showing 1–20 of 45 products"),
+    );
+    expect(router.state.location.search).toBe("");
+  });
+
+  it("shows the filters from the URL in the header", async () => {
+    await openProducts("/products?category=furniture&availability=sold_out");
+
+    expect(
+      screen.getByRole("combobox", { name: "Filter by Category" }),
+    ).toHaveValue("furniture");
+    expect(
+      screen.getByRole("combobox", { name: "Filter by In stock" }),
+    ).toHaveValue("sold_out");
+    expect(names()).toEqual(["Walnut Bookshelf"]);
   });
 
   it("filters by name on the server, without a total", async () => {
@@ -138,6 +178,19 @@ describe("Products page", () => {
     // "Sample Product 30" to "Sample Product 37".
     await waitFor(() => expect(status()).toHaveTextContent(/^8 products$/));
     expect(router.state.location.search).toBe("?name=sample+product+3");
+  });
+
+  it("filters by description only", async () => {
+    const router = await openProducts();
+
+    await userEvent.type(
+      screen.getByRole("searchbox", { name: "Filter by Description" }),
+      "made to order",
+    );
+
+    await waitFor(() => expect(status()).toHaveTextContent(/^1 product$/));
+    expect(names()).toEqual(["Three-Seater Sofa"]);
+    expect(router.state.location.search).toBe("?description=made+to+order");
   });
 
   it("sorts by stock, then reverses on the second click", async () => {
