@@ -37,7 +37,8 @@
   }
 
   // Compact version of the standard input (see base.css).
-  input {
+  input,
+  select {
     width: 100%;
     min-width: 0;
     min-height: var(--control-height-sm);

@@ -99,6 +99,53 @@ describe("Table", () => {
     expect(onSortChange).toHaveBeenCalledWith("name");
   });
 
+  it("shows a dropdown filter for a column with filterOptions", async () => {
+    const onFilterChange = vi.fn();
+    type Order = { id: string; status: string };
+    const orderColumns: TableColumn<Order>[] = [
+      { id: "id", header: "ID", accessor: "id", searchable: true },
+      {
+        id: "status",
+        header: "Status",
+        accessor: "status",
+        filterOptions: [
+          { value: "paid", label: "Paid" },
+          { value: "expired", label: "Expired" },
+        ],
+        // The filter edits "state", not the column id.
+        filterKey: "state",
+      },
+    ];
+    render(
+      <Table aria-label="Orders">
+        <Table.Header
+          columns={orderColumns}
+          filters={{ state: "paid" }}
+          onFilterChange={onFilterChange}
+        />
+        <Table.Body data={[]} columns={orderColumns} />
+      </Table>,
+    );
+
+    const statusFilter = screen.getByRole("combobox", {
+      name: "Filter by Status",
+    });
+    expect(statusFilter).toHaveValue("paid");
+    expect(
+      within(statusFilter)
+        .getAllByRole("option")
+        .map((option) => option.textContent),
+    ).toEqual(["All", "Paid", "Expired"]);
+    // The other column keeps its text filter.
+    expect(
+      screen.getByRole("searchbox", { name: "Filter by ID" }),
+    ).toBeInTheDocument();
+
+    await userEvent.selectOptions(statusFilter, "All");
+
+    expect(onFilterChange).toHaveBeenCalledWith("state", "");
+  });
+
   it("leaves room above the body's scrollbar, and none without one", () => {
     // jsdom has no layout: pretend the rows overflow and a 15px scrollbar
     // takes space inside the body.

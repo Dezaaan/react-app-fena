@@ -8,8 +8,8 @@ export const TableFilterRow = <T,>({
   onFilterChange,
   gridTemplateColumns,
 }: TableFilterRowProps<T>) => {
-  const handleFilterChange = (columnId: string, value: string) => {
-    onFilterChange?.(columnId, value);
+  const handleFilterChange = (key: string, value: string) => {
+    onFilterChange?.(key, value);
   };
 
   return (
@@ -21,20 +21,39 @@ export const TableFilterRow = <T,>({
     >
       {columns.map((column) => {
         const label = getColumnLabel(column);
+        const key = column.filterKey ?? column.id;
+        const value = filters?.[key] ?? "";
 
         return (
           <div key={column.id} role="cell" className={styles.cell}>
-            {column.searchable && (
-              <input
-                type="search"
-                // A placeholder disappears while typing and isn't a label.
+            {column.filterOptions ? (
+              <select
                 aria-label={`Filter by ${label}`}
-                value={filters?.[column.id] ?? ""}
+                value={value}
                 onChange={(event) =>
-                  handleFilterChange(column.id, event.target.value)
+                  handleFilterChange(key, event.target.value)
                 }
-                placeholder={`Search ${label}`}
-              />
+              >
+                <option value="">All</option>
+                {column.filterOptions.map((option) => (
+                  <option key={option.value} value={option.value}>
+                    {option.label}
+                  </option>
+                ))}
+              </select>
+            ) : (
+              column.searchable && (
+                <input
+                  type="search"
+                  // A placeholder disappears while typing and isn't a label.
+                  aria-label={`Filter by ${label}`}
+                  value={value}
+                  onChange={(event) =>
+                    handleFilterChange(key, event.target.value)
+                  }
+                  placeholder={`Search ${label}`}
+                />
+              )
             )}
           </div>
         );
