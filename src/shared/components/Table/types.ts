@@ -39,8 +39,19 @@ export type TableColumn<T> = {
   id: string;
   header: ReactNode;
   accessor: keyof T;
-  /** Shows a filter input for this column. */
+  /** Shows a text filter input for this column. */
   searchable?: boolean;
+  /**
+   * Shows a dropdown filter with these choices, plus "All" (an empty
+   * value), instead of a text input. For a fixed set of values.
+   */
+  filterOptions?: TableFilterOption[];
+  /**
+   * The key in `filters` this column's filter reads and changes. Defaults
+   * to `id`; set it when the filter isn't on the column's own value, e.g. a
+   * stock column filtered by availability.
+   */
+  filterKey?: string;
   /** The header becomes a button that sorts by this column. */
   sortable?: boolean;
   width?: string;
@@ -52,6 +63,8 @@ export type TableColumn<T> = {
    */
   filterValue?: (value: T[keyof T], row: T) => string;
 };
+
+export type TableFilterOption = { value: string; label: string };
 
 export type TableFilters = Record<string, string>;
 
