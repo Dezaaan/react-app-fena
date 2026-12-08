@@ -2,7 +2,9 @@ import "@testing-library/jest-dom/vitest";
 import { cleanup } from "@testing-library/react";
 import { afterAll, afterEach, beforeAll, vi } from "vitest";
 
+import { store } from "@/app/store/store";
 import { clearSession } from "@/features/auth/session";
+import { cartCleared } from "@/features/cart/cartSlice";
 import { server } from "@/mocks/server";
 import { mockSession } from "@/mocks/session";
 import { queryClient } from "@/shared/query/queryClient";
@@ -35,6 +37,8 @@ afterEach(() => {
   mockSession.reset();
   clearSession();
   queryClient.clear();
+  store.dispatch(cartCleared());
+  localStorage.clear();
 });
 
 afterAll(() => server.close());
