@@ -5,6 +5,7 @@ export const ROUTES = {
   HOME: "/",
   LOGIN: "/login",
   LOGOUT: "/logout",
+  ORDER: "/orders/:orderId",
   PRODUCTS: "/products",
   PROFILE: "/profile",
   SETTINGS: "/settings",

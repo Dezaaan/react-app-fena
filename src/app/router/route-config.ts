@@ -2,6 +2,7 @@ import type { RouteConfig } from "./types";
 import { ROUTES } from "./routes";
 import { loginAction, loginLoader } from "@/features/auth/routes/login";
 import { profileLoader } from "@/features/auth/routes/profile";
+import { orderPageLoader } from "@/features/orders/loaders/orderPageLoader";
 import { productsPageLoader } from "@/features/products/loaders/productsPageLoader";
 
 const applicationRoutes = [
@@ -76,6 +77,15 @@ const applicationRoutes = [
       title: "Cart",
       description: "The products chosen for the next order.",
       // Opened from the cart button in the header, so no menu link.
+    },
+  },
+  {
+    path: ROUTES.ORDER,
+    page: () => import("@/pages/Order/OrderPage"),
+    loader: orderPageLoader,
+    layout: "application",
+    meta: {
+      title: "Order",
     },
   },
   {
