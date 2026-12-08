@@ -1,0 +1,6 @@
+// Table cells clip their content (for the "…" of long text); the padding
+// leaves room for the button's focus ring.
+.control {
+  display: inline-flex;
+  padding: 3px;
+}
