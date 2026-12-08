@@ -6,6 +6,9 @@ import { useAppDispatch, useAppSelector } from "@/app/store/hooks";
 import { cartCleared, selectCartItems } from "@/features/cart/cartSlice";
 import { CartSummary } from "@/features/cart/components/CartSummary/CartSummary";
 import { CartTable } from "@/features/cart/components/CartTable/CartTable";
+import { VerifyCustomerModal } from "@/features/orders/components/VerifyCustomerModal/VerifyCustomerModal";
+import { selectCheckoutEmail } from "@/features/orders/checkoutSlice";
+import { useOpenCheckout } from "@/features/orders/helpers/checkoutNavigation";
 import { PageHeader } from "@/layouts/PageHeader/PageHeader";
 import { Button } from "@/shared/components/Button/Button";
 import { ConfirmationModal } from "@/shared/components/ConfirmationModal";
@@ -15,6 +18,10 @@ const CartPage = () => {
   const items = useAppSelector(selectCartItems);
   const dispatch = useAppDispatch();
   const [isConfirmingClear, setIsConfirmingClear] = useState(false);
+  const [isCheckingOut, setIsCheckingOut] = useState(false);
+  const openCheckout = useOpenCheckout();
+  // Filled in when coming back from the checkout, e.g. to change the cart.
+  const lastEmail = useAppSelector(selectCheckoutEmail);
 
   const isEmpty = items.length === 0;
 
@@ -39,11 +46,21 @@ const CartPage = () => {
         <>
           <CartTable items={items} />
           <CartSummary items={items} />
-          <Link to={ROUTES.PRODUCTS} className={styles.continue}>
-            Continue shopping
-          </Link>
+          <div className={styles.actions}>
+            <Link to={ROUTES.PRODUCTS}>Continue shopping</Link>
+            <Button variant="primary" onClick={() => setIsCheckingOut(true)}>
+              Checkout
+            </Button>
+          </div>
         </>
       )}
+
+      <VerifyCustomerModal
+        open={isCheckingOut}
+        initialEmail={lastEmail ?? ""}
+        onClose={() => setIsCheckingOut(false)}
+        onVerified={(customer) => void openCheckout(customer.email)}
+      />
 
       <ConfirmationModal
         isOpen={isConfirmingClear}

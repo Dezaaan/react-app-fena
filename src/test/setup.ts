@@ -3,8 +3,8 @@ import { cleanup } from "@testing-library/react";
 import { afterAll, afterEach, beforeAll, vi } from "vitest";
 
 import { store } from "@/app/store/store";
+import { userChanged } from "@/features/auth/authActions";
 import { clearSession } from "@/features/auth/session";
-import { cartCleared } from "@/features/cart/cartSlice";
 import { resetMockOrders } from "@/mocks/orders";
 import { server } from "@/mocks/server";
 import { mockSession } from "@/mocks/session";
@@ -39,7 +39,8 @@ afterEach(() => {
   resetMockOrders();
   clearSession();
   queryClient.clear();
-  store.dispatch(cartCleared());
+  // Empties the cart and forgets the checkout's email.
+  store.dispatch(userChanged());
   localStorage.clear();
 });
 

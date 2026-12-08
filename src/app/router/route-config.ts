@@ -80,6 +80,15 @@ const applicationRoutes = [
     },
   },
   {
+    path: ROUTES.CHECKOUT,
+    page: () => import("@/pages/Checkout/CheckoutPage"),
+    layout: "application",
+    meta: {
+      title: "Checkout",
+      description: "Choose a coupon and review the order before placing it.",
+    },
+  },
+  {
     path: ROUTES.ORDER,
     page: () => import("@/pages/Order/OrderPage"),
     loader: orderPageLoader,
