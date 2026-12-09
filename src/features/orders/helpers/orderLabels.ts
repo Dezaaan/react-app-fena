@@ -29,3 +29,21 @@ export const couponDescription = ({
 /** The order page of `orderId`. */
 export const orderPath = (orderId: string) =>
   generatePath(ROUTES.ORDER, { orderId });
+
+/** The end of the order's id, "#9F3B1C2A": enough to tell orders apart. */
+export const shortOrderNumber = (orderId: string) =>
+  `#${orderId.slice(-8).toUpperCase()}`;
+
+// In the viewer's own time zone: the payment deadline is a time to act on.
+const dateTimeFormat = new Intl.DateTimeFormat("en-GB", {
+  dateStyle: "medium",
+  timeStyle: "short",
+});
+const timeFormat = new Intl.DateTimeFormat("en-GB", { timeStyle: "short" });
+
+/** "8 Dec 2026, 14:25". */
+export const formatDateTime = (iso: string) =>
+  dateTimeFormat.format(new Date(iso));
+
+/** "14:25". */
+export const formatTime = (iso: string) => timeFormat.format(new Date(iso));
