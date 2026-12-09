@@ -1,0 +1,39 @@
+.container {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-4);
+}
+
+.details {
+  display: grid;
+  grid-template-columns: max-content 1fr;
+  gap: var(--space-2) var(--space-6);
+  margin: 0;
+
+  dt {
+    font-weight: 600;
+  }
+
+  dd {
+    margin: 0;
+    overflow-wrap: anywhere;
+  }
+}
+
+.id {
+  font-family: var(--mono);
+  font-size: var(--font-sm);
+}
+
+.status {
+  font-weight: 600;
+  color: var(--text-h);
+}
+
+.muted {
+  color: var(--text-muted);
+}
+
+.continue {
+  align-self: flex-start;
+}

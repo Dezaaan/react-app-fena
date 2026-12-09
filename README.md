@@ -62,7 +62,7 @@ domain (see the backend README).
 The tests answer API requests with [MSW](https://mswjs.io) in Node
 (`src/mocks/handlers.ts`), so they need no backend. `scenarios` in the same
 file holds the other cases (logged out, expired token, offline, viewer,
-server error, forbidden); a test turns one on with
+server error, forbidden, an order out of stock); a test turns one on with
 `server.use(...scenarios["offline"])`. Add a feature's endpoints there as
 the backend gets them.
 

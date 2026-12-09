@@ -1,0 +1,73 @@
+import type { ProductCategory } from "@/features/products/types";
+import type { Currency } from "@/shared/utils/formatMoney";
+
+export type Country = "GB" | "IE";
+
+/** pending: waiting for payment, until `expiresAt`. */
+export type PaymentStatus = "pending" | "paid" | "expired" | "refunded";
+
+/** Amounts in minor units (pence, cents) of the order's currency. */
+type Amounts = {
+  subtotalMinor: number;
+  /** Taken off by the coupon, before VAT. */
+  discountMinor: number;
+  vatMinor: number;
+  /** subtotal − discount + VAT: what the customer pays. */
+  totalMinor: number;
+};
+
+export type OrderItem = Amounts & {
+  productId: string;
+  name: string;
+  category: ProductCategory | null;
+  unitPriceMinor: number;
+  quantity: number;
+};
+
+export type AppliedCoupon = {
+  code: string;
+  /** 10 means 10%. */
+  discountPercentage: number;
+  /** Null: every product in the order. */
+  category: ProductCategory | null;
+};
+
+/** POST /orders/customer: who is ordering, and the coupons to choose from. */
+export type CheckoutCustomer = {
+  email: string;
+  deliveryCountry: Country;
+  /** What the customer pays in; may differ from the delivery country's. */
+  currency: Currency;
+  /**
+   * All of the customer's coupons, expired or used ones included: pricing
+   * the order with one says whether it can be used.
+   */
+  coupons: AppliedCoupon[];
+};
+
+/** POST /orders/quote: an order priced for review, not placed yet. */
+export type OrderQuote = Amounts & {
+  customer: { email: string; deliveryCountry: Country };
+  /** The customer's currency; may differ from the delivery country's. */
+  currency: Currency;
+  /** The delivery country's standard rate; 20 means 20%. */
+  vatRate: number;
+  coupon: AppliedCoupon | null;
+  items: OrderItem[];
+};
+
+/** A placed order, as POST /orders and GET /orders/:id return it. */
+export type Order = OrderQuote & {
+  id: string;
+  paymentStatus: PaymentStatus;
+  /** ISO date-time when an unpaid order expires. */
+  expiresAt: string;
+  createdAt: string;
+};
+
+/** What both the quote and placing the order send. */
+export type OrderInput = {
+  email: string;
+  items: { productId: string; quantity: number }[];
+  couponCode?: string;
+};

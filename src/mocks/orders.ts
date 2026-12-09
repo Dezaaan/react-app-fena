@@ -1,0 +1,359 @@
+import type { ProductCategory } from "@/features/products/types";
+import type {
+  CheckoutCustomer,
+  Country,
+  Order,
+  OrderInput,
+  OrderItem,
+  OrderQuote,
+} from "@/features/orders/types";
+import type { Currency } from "@/shared/utils/formatMoney";
+import { mockProducts } from "./data";
+
+/**
+ * The backend's customers and coupons (its seed data), for the orders
+ * endpoints. Only what pricing needs.
+ */
+type MockCoupon = {
+  code: string;
+  expired: boolean;
+  discountPercentage: number;
+  category: ProductCategory | null;
+};
+
+type MockCustomer = {
+  id: string;
+  email: string;
+  deliveryCountry: Country;
+  orderCurrency: Currency;
+  coupons: MockCoupon[];
+};
+
+export const mockCustomers: MockCustomer[] = [
+  {
+    id: "cust_001",
+    email: "oliver.bennett@example.com",
+    deliveryCountry: "GB",
+    orderCurrency: "GBP",
+    coupons: [
+      {
+        code: "WELCOME10",
+        expired: false,
+        discountPercentage: 10,
+        category: null,
+      },
+      {
+        code: "FURNITURE15",
+        expired: false,
+        discountPercentage: 15,
+        category: "furniture",
+      },
+      {
+        code: "SUMMER20",
+        expired: true,
+        discountPercentage: 20,
+        category: null,
+      },
+    ],
+  },
+  {
+    id: "cust_002",
+    email: "aoife.murphy@example.com",
+    deliveryCountry: "IE",
+    orderCurrency: "EUR",
+    coupons: [
+      {
+        code: "WELCOME10",
+        expired: false,
+        discountPercentage: 10,
+        category: null,
+      },
+      {
+        code: "TECH25",
+        expired: false,
+        discountPercentage: 25,
+        category: "electronics",
+      },
+    ],
+  },
+  {
+    // Delivers to Ireland (Irish VAT) but pays in pounds.
+    id: "cust_004",
+    email: "sean.obrien@example.com",
+    deliveryCountry: "IE",
+    orderCurrency: "GBP",
+    coupons: [
+      { code: "LOYAL5", expired: false, discountPercentage: 5, category: null },
+    ],
+  },
+];
+
+const VAT_RATES: Record<Country, number> = { GB: 20, IE: 23 };
+
+/** Like the backend: `percent` of `amount`, half a minor unit rounded up. */
+const percentOf = (amountMinor: number, percent: number) =>
+  Math.floor((amountMinor * percent * 100 + 5_000) / 10_000);
+
+export type MockOrderError = {
+  status: number;
+  code: string;
+  message: string;
+  details?: unknown;
+};
+
+type Result<T> = { ok: true; value: T } | { ok: false; error: MockOrderError };
+
+const fail = (
+  status: number,
+  code: string,
+  message: string,
+  details?: unknown,
+): { ok: false; error: MockOrderError } => ({
+  ok: false,
+  error: { status, code, message, details },
+});
+
+/** Placed orders, the coupons they used, and the idempotency keys seen. */
+const orders = new Map<string, Order>();
+const usedCoupons = new Set<string>();
+const ordersByKey = new Map<string, string>();
+
+const couponKey = (customerId: string, code: string) => `${customerId}:${code}`;
+
+/** POST /orders/customer: the customer and their coupons, sorted by code. */
+export const findCustomer = (email: string): Result<CheckoutCustomer> => {
+  const normalized = email.trim().toLowerCase();
+  const customer = mockCustomers.find(
+    (candidate) => candidate.email === normalized,
+  );
+
+  if (!customer) {
+    return fail(
+      404,
+      "CUSTOMER_NOT_FOUND",
+      "No customer has this email address",
+    );
+  }
+
+  return {
+    ok: true,
+    value: {
+      email: customer.email,
+      deliveryCountry: customer.deliveryCountry,
+      currency: customer.orderCurrency,
+      coupons: customer.coupons
+        .map(({ code, discountPercentage, category }) => ({
+          code,
+          discountPercentage,
+          category,
+        }))
+        .sort((a, b) => a.code.localeCompare(b.code)),
+    },
+  };
+};
+
+/**
+ * POST /orders/quote: the backend's checks and prices, in the same order
+ * (customer, products, currency, stock, coupon).
+ */
+export const quoteOrder = (input: OrderInput): Result<OrderQuote> => {
+  const email = input.email.trim().toLowerCase();
+  const customer = mockCustomers.find((candidate) => candidate.email === email);
+
+  if (!customer) {
+    return fail(
+      404,
+      "CUSTOMER_NOT_FOUND",
+      "No customer has this email address",
+    );
+  }
+
+  const currency = customer.orderCurrency;
+  const lines = input.items.map((item) => ({
+    item,
+    product: mockProducts.find((product) => product.id === item.productId),
+  }));
+
+  const missing = lines.filter(({ product }) => !product);
+  if (missing.length > 0) {
+    return fail(422, "PRODUCT_NOT_FOUND", "Some products no longer exist", {
+      productIds: missing.map(({ item }) => item.productId),
+    });
+  }
+
+  const found = lines.map(({ item, product }) => ({ item, product: product! }));
+  const priceOf = ({ priceList }: (typeof found)[number]["product"]) =>
+    currency === "GBP" ? priceList.gbpMinor : priceList.eurMinor;
+
+  const notSold = found.filter(({ product }) => priceOf(product) === undefined);
+  if (notSold.length > 0) {
+    return fail(
+      422,
+      "PRODUCT_NOT_SOLD_IN_CURRENCY",
+      `Some products aren't sold in ${currency}, the customer's currency`,
+      { productIds: notSold.map(({ product }) => product.id), currency },
+    );
+  }
+
+  const short = found.filter(
+    ({ item, product }) =>
+      !product.allowSellingWhenOutOfStock && product.inStock < item.quantity,
+  );
+  if (short.length > 0) {
+    return fail(
+      409,
+      "INSUFFICIENT_STOCK",
+      "Some products don't have enough stock",
+      {
+        products: short.map(({ product }) => ({
+          productId: product.id,
+          available: Math.max(product.inStock, 0),
+        })),
+      },
+    );
+  }
+
+  let coupon: MockCoupon | null = null;
+
+  if (input.couponCode) {
+    const code = input.couponCode.trim().toUpperCase();
+    coupon =
+      customer.coupons.find((candidate) => candidate.code === code) ?? null;
+
+    if (!coupon) {
+      return fail(
+        422,
+        "COUPON_NOT_FOUND",
+        "This customer has no coupon with this code",
+      );
+    }
+    if (coupon.expired) {
+      return fail(422, "COUPON_EXPIRED", "This coupon has expired");
+    }
+    if (usedCoupons.has(couponKey(customer.id, coupon.code))) {
+      return fail(
+        409,
+        "COUPON_ALREADY_USED",
+        "This coupon has already been used",
+      );
+    }
+    const { category } = coupon;
+    if (
+      category &&
+      !found.some(({ product }) => product.category === category)
+    ) {
+      return fail(
+        422,
+        "COUPON_NOT_APPLICABLE",
+        `This coupon is for ${category} only, and the order has no ${category}`,
+        { category },
+      );
+    }
+  }
+
+  const vatRate = VAT_RATES[customer.deliveryCountry];
+
+  const items: OrderItem[] = found.map(({ item, product }) => {
+    const unitPriceMinor = priceOf(product)!;
+    const subtotalMinor = unitPriceMinor * item.quantity;
+    const discountMinor =
+      coupon &&
+      (coupon.category === null || coupon.category === product.category)
+        ? percentOf(subtotalMinor, coupon.discountPercentage)
+        : 0;
+    const vatMinor = percentOf(subtotalMinor - discountMinor, vatRate);
+
+    return {
+      productId: product.id,
+      name: product.name,
+      category: product.category,
+      unitPriceMinor,
+      quantity: item.quantity,
+      subtotalMinor,
+      discountMinor,
+      vatMinor,
+      totalMinor: subtotalMinor - discountMinor + vatMinor,
+    };
+  });
+
+  const sum = (
+    key: "subtotalMinor" | "discountMinor" | "vatMinor" | "totalMinor",
+  ) => items.reduce((total, item) => total + item[key], 0);
+
+  return {
+    ok: true,
+    value: {
+      customer: {
+        email: customer.email,
+        deliveryCountry: customer.deliveryCountry,
+      },
+      currency,
+      vatRate,
+      coupon: coupon && {
+        code: coupon.code,
+        discountPercentage: coupon.discountPercentage,
+        category: coupon.category,
+      },
+      items,
+      subtotalMinor: sum("subtotalMinor"),
+      discountMinor: sum("discountMinor"),
+      vatMinor: sum("vatMinor"),
+      totalMinor: sum("totalMinor"),
+    },
+  };
+};
+
+let nextOrderNumber = 0;
+
+/**
+ * POST /orders: places the quoted order and uses up its coupon. A known
+ * idempotency key returns its earlier order (`created: false`). Stock is
+ * not taken, so the mock catalogue stays the same for every test.
+ */
+export const placeOrder = (
+  input: OrderInput,
+  idempotencyKey: string | null,
+): Result<{ order: Order; created: boolean }> => {
+  const earlierId = idempotencyKey && ordersByKey.get(idempotencyKey);
+  if (earlierId) {
+    return {
+      ok: true,
+      value: { order: orders.get(earlierId)!, created: false },
+    };
+  }
+
+  const quote = quoteOrder(input);
+  if (!quote.ok) return quote;
+
+  nextOrderNumber += 1;
+  const createdAt = new Date();
+  const order: Order = {
+    ...quote.value,
+    id: `00000000-0000-4000-8000-${String(nextOrderNumber).padStart(12, "0")}`,
+    paymentStatus: "pending",
+    createdAt: createdAt.toISOString(),
+    expiresAt: new Date(createdAt.getTime() + 10 * 60_000).toISOString(),
+  };
+
+  orders.set(order.id, order);
+  if (idempotencyKey) ordersByKey.set(idempotencyKey, order.id);
+
+  if (order.coupon) {
+    const customer = mockCustomers.find(
+      (candidate) => candidate.email === order.customer.email,
+    )!;
+    usedCoupons.add(couponKey(customer.id, order.coupon.code));
+  }
+
+  return { ok: true, value: { order, created: true } };
+};
+
+export const findOrder = (orderId: string) => orders.get(orderId) ?? null;
+
+/** Forgets every order and used coupon; called after each test. */
+export const resetMockOrders = () => {
+  orders.clear();
+  usedCoupons.clear();
+  ordersByKey.clear();
+  nextOrderNumber = 0;
+};

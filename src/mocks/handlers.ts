@@ -1,6 +1,7 @@
 import { delay, http, HttpResponse } from "msw";
 
 import type { LoginCredentials } from "@/features/auth/types";
+import type { OrderInput } from "@/features/orders/types";
 import { apiUrl } from "@/shared/api/httpClient";
 import {
   MOCK_PASSWORD,
@@ -8,6 +9,13 @@ import {
   mockUser,
   ROLE_PERMISSIONS,
 } from "./data";
+import {
+  findCustomer,
+  findOrder,
+  placeOrder,
+  quoteOrder,
+  type MockOrderError,
+} from "./orders";
 import { queryProducts } from "./productsQuery";
 import { mockSession } from "./session";
 
@@ -21,6 +29,9 @@ const apiError = (
 
 const unauthorized = () =>
   apiError(401, "UNAUTHORIZED", "Authentication required");
+
+const orderError = ({ status, code, message, details }: MockOrderError) =>
+  apiError(status, code, message, details);
 
 /** GET /products: one page, or the backend's 400 for an invalid query. */
 const productsResponse = (request: Request) => {
@@ -115,6 +126,47 @@ export const handlers = [
     return productsResponse(request);
   }),
 
+  // Orders are public too: customers are identified by their email.
+  http.post(apiUrl("/orders/customer"), async ({ request }) => {
+    await delay(100);
+    const { email } = (await request.json()) as { email: string };
+    const result = findCustomer(email);
+    return result.ok
+      ? HttpResponse.json(result.value)
+      : orderError(result.error);
+  }),
+
+  http.post(apiUrl("/orders/quote"), async ({ request }) => {
+    await delay(100);
+    const result = quoteOrder((await request.json()) as OrderInput);
+    return result.ok
+      ? HttpResponse.json(result.value)
+      : orderError(result.error);
+  }),
+
+  http.post(apiUrl("/orders"), async ({ request }) => {
+    await delay(100);
+    const result = placeOrder(
+      (await request.json()) as OrderInput,
+      request.headers.get("Idempotency-Key"),
+    );
+
+    if (!result.ok) return orderError(result.error);
+
+    const { order, created } = result.value;
+    return HttpResponse.json(order, {
+      status: created ? 201 : 200,
+      headers: created ? undefined : { "Idempotent-Replayed": "true" },
+    });
+  }),
+
+  http.get(apiUrl("/orders/:orderId"), async ({ params }) => {
+    await delay(100);
+    const order = findOrder(String(params.orderId));
+    return order
+      ? HttpResponse.json(order)
+      : apiError(404, "ORDER_NOT_FOUND", "Order not found");
+  }),
 ];
 
 /**
@@ -168,6 +220,24 @@ export const scenarios = {
   "me-server-error": [
     http.get(apiUrl("/auth/me"), () =>
       apiError(500, "INTERNAL_SERVER_ERROR", "Database connection lost"),
+    ),
+  ],
+
+  // Someone else bought the last Oak Dining Tables between the review and
+  // Place order.
+  "order-out-of-stock": [
+    http.post(
+      apiUrl("/orders"),
+      () =>
+        apiError(
+          409,
+          "INSUFFICIENT_STOCK",
+          "Some products don't have enough stock",
+          {
+            products: [{ productId: "prod_001", available: 1 }],
+          },
+        ),
+      { once: true },
     ),
   ],
 
