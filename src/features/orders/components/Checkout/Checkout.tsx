@@ -123,6 +123,7 @@ const CheckoutSteps = ({ customer, items }: CheckoutStepsProps) => {
       queryClient.removeQueries({ queryKey: ordersKeys.quotes() });
       // The order took stock, and maybe the coupon.
       queryClient.removeQueries({ queryKey: ordersKeys.customers() });
+      void queryClient.invalidateQueries({ queryKey: ordersKeys.lists() });
       void queryClient.invalidateQueries({ queryKey: productsKeys.all });
 
       toast.show({
