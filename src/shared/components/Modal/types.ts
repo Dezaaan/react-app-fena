@@ -11,4 +11,6 @@ export type ModalProps = ComponentPropsWithoutRef<"div"> & {
   container?: Element;
   onClose: () => void;
   open: boolean;
+  /** "wide" fits content like a table; the default suits a short form. */
+  size?: "default" | "wide";
 };

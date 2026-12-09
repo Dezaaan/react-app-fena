@@ -4,6 +4,8 @@ import type {
   Order,
   OrderInput,
   OrderQuote,
+  OrdersPage,
+  OrdersQuery,
 } from "@/features/orders/types";
 
 type RequestConfig = { signal?: AbortSignal };
@@ -38,6 +40,10 @@ export const ordersApi = {
     httpClient.post<Order>("/orders", input, {
       headers: { "Idempotency-Key": idempotencyKey },
     }),
+
+  /** Every customer's orders, newest first. Needs `orders.view`. */
+  list: (query: OrdersQuery = {}, { signal }: RequestConfig = {}) =>
+    httpClient.get<OrdersPage>("/orders", { query, signal }),
 
   getOrder: (orderId: string, { signal }: RequestConfig = {}) =>
     httpClient.get<Order>(`/orders/${encodeURIComponent(orderId)}`, {

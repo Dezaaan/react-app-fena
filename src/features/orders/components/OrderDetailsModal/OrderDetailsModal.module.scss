@@ -1,0 +1,15 @@
+.muted {
+  margin: 0;
+  color: var(--text-muted);
+}
+
+.error {
+  margin: 0;
+  color: var(--danger);
+}
+
+// Pushes the buttons to the right, the link to the left.
+.pageLink {
+  margin-right: auto;
+  align-self: center;
+}

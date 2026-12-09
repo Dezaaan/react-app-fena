@@ -1,8 +1,7 @@
 import type { RouteConfig } from "./types";
 import { ROUTES } from "./routes";
-import { loginAction, loginLoader } from "@/features/auth/routes/login";
-import { profileLoader } from "@/features/auth/routes/profile";
 import { orderPageLoader } from "@/features/orders/loaders/orderPageLoader";
+import { ordersPageLoader } from "@/features/orders/loaders/ordersPageLoader";
 import { productsPageLoader } from "@/features/products/loaders/productsPageLoader";
 
 const applicationRoutes = [
@@ -38,6 +37,23 @@ const applicationRoutes = [
     },
   },
   {
+    path: ROUTES.ORDERS,
+    page: () => import("@/pages/Orders/OrdersPage"),
+    loader: ordersPageLoader,
+    layout: "application",
+    meta: {
+      title: "Orders",
+      description:
+        "Every customer's orders, newest first. Click one to see its details.",
+      navigation: {
+        label: "Orders",
+        order: 3,
+        placement: "nav",
+        visible: true,
+      },
+    },
+  },
+  {
     path: ROUTES.ABOUT,
     page: () => import("@/pages/About/AboutPage"),
     content: () => import("@/pages/About/about.content"),
@@ -47,7 +63,7 @@ const applicationRoutes = [
       description: "Learn more about our company.",
       navigation: {
         label: "About",
-        order: 3,
+        order: 4,
         placement: "nav",
         visible: true,
       },
@@ -63,7 +79,7 @@ const applicationRoutes = [
       description: "Get in touch with us.",
       navigation: {
         label: "Contact",
-        order: 4,
+        order: 5,
         placement: "nav",
         visible: true,
       },
@@ -98,23 +114,6 @@ const applicationRoutes = [
     },
   },
   {
-    path: ROUTES.PROFILE,
-    page: () => import("@/pages/Profile/ProfilePage"),
-    loader: profileLoader,
-    content: () => import("@/pages/Profile/profile.content"),
-    layout: "application",
-    meta: {
-      title: "Profile",
-      description: "Your account and what you can do.",
-      navigation: {
-        label: "Profile",
-        order: 5,
-        placement: "menu",
-        visible: true,
-      },
-    },
-  },
-  {
     path: ROUTES.SETTINGS,
     page: () => import("@/pages/Settings/SettingsPage"),
     content: () => import("@/pages/Settings/settings.content"),
@@ -124,7 +123,7 @@ const applicationRoutes = [
       description: "Application settings.",
       navigation: {
         label: "Settings",
-        order: 6,
+        order: 7,
         placement: "menu",
         visible: true,
       },
@@ -133,17 +132,6 @@ const applicationRoutes = [
 ] satisfies RouteConfig[];
 
 const standaloneRoutes = [
-  {
-    path: ROUTES.LOGIN,
-    page: () => import("@/pages/Login/LoginPage"),
-    loader: loginLoader,
-    action: loginAction,
-    layout: "standalone",
-    meta: {
-      title: "Login",
-      description: "Please enter your credentials to log in.",
-    },
-  },
   {
     path: ROUTES.NOTFOUND,
     page: () => import("@/pages/NotFound/NotFoundPage"),

@@ -5,7 +5,10 @@ import type {
   Order,
   OrderInput,
   OrderItem,
+  OrderListItem,
   OrderQuote,
+  OrdersPage,
+  PaymentStatus,
 } from "@/features/orders/types";
 import type { Currency } from "@/shared/utils/formatMoney";
 import { mockProducts } from "./data";
@@ -356,4 +359,85 @@ export const resetMockOrders = () => {
   usedCoupons.clear();
   ordersByKey.clear();
   nextOrderNumber = 0;
+};
+
+const PAYMENT_STATUSES: readonly string[] = [
+  "pending",
+  "paid",
+  "expired",
+  "refunded",
+] satisfies PaymentStatus[];
+
+const toListItem = (order: Order): OrderListItem => ({
+  id: order.id,
+  customer: { email: order.customer.email },
+  currency: order.currency,
+  couponCode: order.coupon?.code ?? null,
+  itemCount: order.items.reduce((sum, item) => sum + item.quantity, 0),
+  discountMinor: order.discountMinor,
+  totalMinor: order.totalMinor,
+  paymentStatus: order.paymentStatus,
+  expiresAt: order.expiresAt,
+  createdAt: order.createdAt,
+});
+
+/**
+ * GET /orders: newest first (ids grow with each order, so they break
+ * ties), filtered by part of the email and by payment status.
+ */
+export const listOrders = (params: URLSearchParams): Result<OrdersPage> => {
+  const page = Number(params.get("page") ?? 1);
+  const pageSize = Number(params.get("pageSize") ?? 20);
+  const customer = params.get("customer")?.trim().toLowerCase();
+  const paymentStatus = params.get("paymentStatus");
+
+  if (
+    !Number.isInteger(page) ||
+    page < 1 ||
+    !Number.isInteger(pageSize) ||
+    pageSize < 1 ||
+    pageSize > 100 ||
+    (paymentStatus !== null && !PAYMENT_STATUSES.includes(paymentStatus))
+  ) {
+    return fail(400, "VALIDATION_ERROR", "Invalid request data");
+  }
+
+  const matching = [...orders.values()]
+    .filter(
+      (order) =>
+        (!customer || order.customer.email.includes(customer)) &&
+        (!paymentStatus || order.paymentStatus === paymentStatus),
+    )
+    .sort(
+      (a, b) =>
+        b.createdAt.localeCompare(a.createdAt) || b.id.localeCompare(a.id),
+    );
+
+  return {
+    ok: true,
+    value: {
+      items: matching
+        .slice((page - 1) * pageSize, page * pageSize)
+        .map(toListItem),
+      pagination: {
+        page,
+        pageSize,
+        totalItems: matching.length,
+        totalPages: Math.ceil(matching.length / pageSize),
+      },
+    },
+  };
+};
+
+/**
+ * For tests: changes a placed order, e.g. its payment status or when it
+ * was placed.
+ */
+export const updateMockOrder = (
+  orderId: string,
+  changes: Partial<Pick<Order, "paymentStatus" | "createdAt">>,
+) => {
+  const order = orders.get(orderId);
+  if (!order) throw new Error(`No mock order ${orderId}`);
+  orders.set(orderId, { ...order, ...changes });
 };

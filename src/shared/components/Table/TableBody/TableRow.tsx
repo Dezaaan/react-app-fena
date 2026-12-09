@@ -6,6 +6,7 @@ import {
 } from "@/shared/components/Table/helpers";
 import tableStyles from "@/shared/components/Table/Table.module.scss";
 import type { TableColumn } from "@/shared/components/Table/types";
+import { cn } from "@/shared/utils/cn";
 import styles from "./TableBody.module.scss";
 
 export const ROW_HEIGHT = 48;
@@ -14,6 +15,7 @@ type TableRowData<T> = {
   data: T[];
   columns: TableColumn<T>[];
   firstRowIndex: number;
+  onRowClick?: ((row: T) => void) | undefined;
 };
 
 export const TableRow = <T,>({
@@ -22,6 +24,7 @@ export const TableRow = <T,>({
   data,
   columns,
   firstRowIndex,
+  onRowClick,
 }: RowComponentProps<TableRowData<T>>) => {
   const row = data[index];
 
@@ -34,7 +37,8 @@ export const TableRow = <T,>({
       role="row"
       aria-rowindex={firstRowIndex + index + HEADER_ROW_COUNT + 1}
       style={{ ...style, gridTemplateColumns }}
-      className={styles.row}
+      className={cn(styles.row, onRowClick && styles.clickable)}
+      onClick={onRowClick && (() => onRowClick(row))}
     >
       {columns.map((column) => {
         const value = row[column.accessor];

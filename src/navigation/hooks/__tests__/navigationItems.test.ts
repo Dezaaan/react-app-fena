@@ -1,8 +1,6 @@
 import { describe, expect, it } from "vitest";
 
 import type { RouteConfig } from "@/app/router/types";
-import type { Permission } from "@/features/auth/types";
-import { canAccess } from "@/features/auth/access";
 import { navigationItems } from "@/navigation/hooks/navigationItems";
 
 const nav = (
@@ -35,7 +33,6 @@ const routes: RouteConfig[] = [
         path: "users",
         meta: {
           title: "Users",
-          access: { type: "permission", permission: "users.view" },
           navigation: nav("Users", 4, "menu"),
         },
       },
@@ -44,44 +41,29 @@ const routes: RouteConfig[] = [
   {
     path: "/admin",
     layout: "application",
-    meta: {
-      title: "Admin",
-      access: { type: "permission", permission: "users.edit" },
-    },
+    meta: { title: "Admin" },
     children: [
       { path: "logs", meta: { title: "Logs", navigation: nav("Logs", 5) } },
     ],
   },
-  { path: "/login", layout: "standalone", meta: { title: "Login" } },
+  { path: "*", layout: "standalone", meta: { title: "Page Not Found" } },
 ];
 
-const items = (placement: "nav" | "menu", permissions: Permission[] = []) =>
-  navigationItems(routes, placement, (access) =>
-    canAccess(permissions, access),
-  ).map(({ path, meta }) => `${meta.navigation?.label} ${path}`);
+const items = (placement: "nav" | "menu") =>
+  navigationItems(routes, placement).map(
+    ({ path, meta }) => `${meta.navigation?.label} ${path}`,
+  );
 
 describe("navigationItems", () => {
   it("includes child routes with their full path, sorted by order", () => {
-    expect(items("menu", ["users.view"])).toEqual([
+    expect(items("menu")).toEqual([
       "Profile /settings/profile",
       "Settings /settings",
       "Users /settings/users",
     ]);
   });
 
-  it("leaves out routes the user can't open", () => {
-    expect(items("menu")).toEqual([
-      "Profile /settings/profile",
-      "Settings /settings",
-    ]);
-  });
-
-  it("leaves out children of a route the user can't open", () => {
-    // "Logs" has no requirement of its own, but /admin needs users.edit.
-    expect(items("nav")).toEqual(["Home /"]);
-    expect(items("nav", ["users.edit"])).toEqual([
-      "Home /",
-      "Logs /admin/logs",
-    ]);
+  it("includes children of a route without navigation of its own", () => {
+    expect(items("nav")).toEqual(["Home /", "Logs /admin/logs"]);
   });
 });

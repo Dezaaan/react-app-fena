@@ -1,0 +1,55 @@
+.ordersTable {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+
+  width: 100%;
+}
+
+.status {
+  margin: 0;
+  font-size: var(--font-sm);
+}
+
+.footer {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-3);
+}
+
+.select {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-2);
+  font-size: var(--font-sm);
+
+  select {
+    min-height: var(--control-height-sm);
+    padding: 0 var(--space-2);
+    font-size: var(--font-sm);
+  }
+}
+
+.muted {
+  color: var(--text-muted);
+}
+
+// Looks like a link: the row it's in is what opens the order.
+.orderButton {
+  padding: 0;
+
+  font: inherit;
+  font-family: var(--mono);
+  font-size: var(--font-sm);
+  color: var(--accent);
+
+  background: none;
+  border: none;
+  cursor: pointer;
+
+  &:hover {
+    text-decoration: underline;
+  }
+}

@@ -16,6 +16,7 @@ export const TableBody = <T,>({
   data,
   columns,
   firstRowIndex = 0,
+  onRowClick,
 }: TableBodyProps<T>) => {
   // A callback ref (state), not useRef: react-window only exposes its element
   // after its own first render, and this re-renders us when it does.
@@ -61,6 +62,7 @@ export const TableBody = <T,>({
         data,
         columns,
         firstRowIndex,
+        onRowClick,
       }}
       onResize={measureScrollbar}
       // The height comes from CSS (it follows the window); this is only

@@ -27,3 +27,7 @@
     outline: none;
   }
 }
+
+.wide {
+  width: min(64rem, calc(100vw - 2rem));
+}

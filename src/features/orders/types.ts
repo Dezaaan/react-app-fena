@@ -1,4 +1,5 @@
 import type { ProductCategory } from "@/features/products/types";
+import type { Paginated } from "@/shared/api/pagination";
 import type { Currency } from "@/shared/utils/formatMoney";
 
 export type Country = "GB" | "IE";
@@ -71,3 +72,38 @@ export type OrderInput = {
   items: { productId: string; quantity: number }[];
   couponCode?: string;
 };
+
+/** GET /orders: an order as the list shows it, without its items. */
+export type OrderListItem = {
+  id: string;
+  customer: { email: string };
+  currency: Currency;
+  couponCode: string | null;
+  /** Units of every product together. */
+  itemCount: number;
+  discountMinor: number;
+  totalMinor: number;
+  paymentStatus: PaymentStatus;
+  expiresAt: string;
+  createdAt: string;
+};
+
+/** What the orders list asks for. Always newest first. */
+export type OrdersQuery = {
+  /** 1-based. */
+  page?: number;
+  pageSize?: number;
+  /** Part of the customer's email, any case. */
+  customer?: string;
+  paymentStatus?: PaymentStatus;
+};
+
+/** Pagination by page number, with a total. */
+export type PagePagination = {
+  page: number;
+  pageSize: number;
+  totalItems: number;
+  totalPages: number;
+};
+
+export type OrdersPage = Paginated<OrderListItem, PagePagination>;

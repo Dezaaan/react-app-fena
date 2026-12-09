@@ -5,8 +5,10 @@ import type { ReactNode } from "react";
  * checks them on every request; the frontend only shows or hides things.
  * Add a feature's permissions here when the backend adds them.
  * `users.*` are reserved for later; the backend doesn't send them yet.
+ *
+ * orders.view: the list of every customer's orders.
  */
-export type Permission = "users.view" | "users.edit";
+export type Permission = "orders.view" | "users.view" | "users.edit";
 
 /**
  * The backend's roles. Check permissions, not roles, so a new role needs no
