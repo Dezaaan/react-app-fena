@@ -12,6 +12,7 @@ import {
 import {
   findCustomer,
   findOrder,
+  listOrders,
   placeOrder,
   quoteOrder,
   type MockOrderError,
@@ -158,6 +159,26 @@ export const handlers = [
       status: created ? 201 : 200,
       headers: created ? undefined : { "Idempotent-Replayed": "true" },
     });
+  }),
+
+  // The list of every order needs a logged-in user with orders.view.
+  http.get(apiUrl("/orders"), async ({ request }) => {
+    if (!mockSession.isAuthorized(request)) {
+      return unauthorized();
+    }
+    if (!ROLE_PERMISSIONS[mockSession.getRole()].includes("orders.view")) {
+      return apiError(
+        403,
+        "FORBIDDEN",
+        "You do not have permission to do this",
+      );
+    }
+
+    await delay(100);
+    const result = listOrders(new URL(request.url).searchParams);
+    return result.ok
+      ? HttpResponse.json(result.value)
+      : orderError(result.error);
   }),
 
   http.get(apiUrl("/orders/:orderId"), async ({ params }) => {

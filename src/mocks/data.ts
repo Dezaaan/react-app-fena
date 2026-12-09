@@ -10,8 +10,8 @@ export const mockUser: AuthUser = {
 
 /** The backend's role-to-permission mapping: no role has any yet. */
 export const ROLE_PERMISSIONS: Record<Role, Permission[]> = {
-  user: [],
-  viewer: [],
+  user: ["orders.view"],
+  viewer: ["orders.view"],
 };
 
 /** The mock login accepts any email with this password. */
