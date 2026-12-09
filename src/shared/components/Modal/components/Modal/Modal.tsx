@@ -37,6 +37,7 @@ const ModalDialog = ({
   closeOnOverlayClick = true,
   onClose,
   onKeyDown,
+  size = "default",
   ...props
 }: ModalDialogProps) => {
   const dialogRef = useRef<HTMLDivElement>(null);
@@ -89,7 +90,7 @@ const ModalDialog = ({
         tabIndex={-1}
         {...props}
         ref={dialogRef}
-        className={cn(styles.modal, className)}
+        className={cn(styles.modal, size === "wide" && styles.wide, className)}
         onKeyDown={handleKeyDown}
       >
         <ModalContext.Provider value={context}>
