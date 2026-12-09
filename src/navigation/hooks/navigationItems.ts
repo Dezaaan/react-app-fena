@@ -1,6 +1,5 @@
 import type {
   ConfigRoute,
-  RouteAccess,
   RouteConfig,
   RouteMeta,
   RoutePlacement,
@@ -18,21 +17,15 @@ const joinPath = (parent: string, path: string) =>
 
 /**
  * The visible links for `placement`, from the whole route tree, sorted by
- * `order`. A route is left out when the user can't open it or a route
- * above it.
+ * `order`.
  */
 export const navigationItems = (
   routes: RouteConfig[],
   placement: RoutePlacement,
-  canAccess: (access?: RouteAccess) => boolean,
 ): NavigationItem[] => {
   const items: NavigationItem[] = [];
 
   const visit = (route: ConfigRoute, parentPath: string) => {
-    if (!canAccess(route.meta.access)) {
-      return;
-    }
-
     const path = route.path ? joinPath(parentPath, route.path) : parentPath;
     const { navigation } = route.meta;
 
@@ -43,7 +36,7 @@ export const navigationItems = (
     route.children?.forEach((child) => visit(child, path));
   };
 
-  // Standalone routes (login, not found) are never in the navigation.
+  // Standalone routes (not found) are never in the navigation.
   routes
     .filter((route) => route.layout === "application")
     .forEach((route) => visit(route, "/"));

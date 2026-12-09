@@ -1,4 +1,3 @@
-import type { AccessRequirement } from "@/features/auth/types";
 import type { ContentModule, Text } from "@/shared/content/types";
 import type { ComponentType } from "react";
 import type { ActionFunction, LoaderFunction } from "react-router-dom";
@@ -14,9 +13,6 @@ export interface RouteNavigation {
   visible: boolean;
 }
 
-/** What a user needs to open a route. See `canAccess`. */
-export type RouteAccess = AccessRequirement;
-
 export type RouteLayout = "application" | "standalone";
 
 /** A page file: its default export is the page component. */
@@ -27,11 +23,6 @@ export type RouteMeta = {
   title: Text;
   /** One sentence under the heading. Longer text belongs in the page. */
   description?: Text;
-  /**
-   * Also required by every route below this one: a child can add a
-   * requirement, never remove one.
-   */
-  access?: RouteAccess;
   navigation?: RouteNavigation;
 };
 
@@ -73,12 +64,12 @@ export type ChildRoute =
 type TopLevelRoute = RouteFields & { path: string };
 
 export type ApplicationRoute = TopLevelRoute & {
-  /** Inside the main layout, for logged-in users. */
+  /** Inside the main layout. */
   layout: "application";
 };
 
 export type StandaloneRoute = TopLevelRoute & {
-  /** Its own full screen, e.g. login; `access` doesn't apply here. */
+  /** Its own full screen, e.g. not found. */
   layout: "standalone";
 };
 
