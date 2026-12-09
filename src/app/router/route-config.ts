@@ -69,6 +69,16 @@ const applicationRoutes = [
     },
   },
   {
+    path: ROUTES.CART,
+    page: () => import("@/pages/Cart/CartPage"),
+    layout: "application",
+    meta: {
+      title: "Cart",
+      description: "The products chosen for the next order.",
+      // Opened from the cart button in the header, so no menu link.
+    },
+  },
+  {
     path: ROUTES.PROFILE,
     page: () => import("@/pages/Profile/ProfilePage"),
     loader: profileLoader,

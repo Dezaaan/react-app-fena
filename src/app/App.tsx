@@ -1,7 +1,9 @@
 import { QueryClientProvider } from "@tanstack/react-query";
 import { Suspense, lazy } from "react";
+import { Provider } from "react-redux";
 
 import { AppRouter } from "@/app/router/AppRouter";
+import { store } from "@/app/store/store";
 import { ToastProvider } from "@/shared/components/Toast/ToastProvider";
 import { queryClient } from "@/shared/query/queryClient";
 
@@ -17,14 +19,16 @@ const QueryDevtools = import.meta.env.DEV
 
 const App = () => {
   return (
-    <QueryClientProvider client={queryClient}>
-      <ToastProvider>
-        <AppRouter />
-      </ToastProvider>
-      <Suspense>
-        <QueryDevtools buttonPosition="bottom-left" />
-      </Suspense>
-    </QueryClientProvider>
+    <Provider store={store}>
+      <QueryClientProvider client={queryClient}>
+        <ToastProvider>
+          <AppRouter />
+        </ToastProvider>
+        <Suspense>
+          <QueryDevtools buttonPosition="bottom-left" />
+        </Suspense>
+      </QueryClientProvider>
+    </Provider>
   );
 };
 

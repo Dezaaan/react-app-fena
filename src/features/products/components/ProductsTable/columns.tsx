@@ -1,3 +1,4 @@
+import { AddToCart } from "@/features/cart/components/AddToCart/AddToCart";
 import type { TableColumn } from "@/shared/components/Table/types";
 import { formatMoney, type Currency } from "@/shared/utils/formatMoney";
 import {
@@ -96,5 +97,12 @@ export const columns: TableColumn<Product>[] = [
     filterOptions: AVAILABILITY_FILTER_OPTIONS,
     filterKey: "availability",
     render: (_value, product) => stock(product),
+  },
+  {
+    id: "cart",
+    header: "Cart",
+    accessor: "id",
+    width: "minmax(130px, 1fr)",
+    render: (_value, product) => <AddToCart product={product} />,
   },
 ];

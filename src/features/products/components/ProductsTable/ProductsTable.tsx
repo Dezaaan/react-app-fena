@@ -116,7 +116,7 @@ export const ProductsTable = ({ products }: ProductsTableProps) => {
 
       <Table
         aria-label="Products"
-        minWidth={760}
+        minWidth={900}
         // Unknown on cursor pages, for most text searches, and when the
         // server stopped counting.
         rowCount={knownTotal(products)}

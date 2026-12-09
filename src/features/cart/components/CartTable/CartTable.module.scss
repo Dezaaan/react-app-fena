@@ -1,0 +1,12 @@
+// Table cells clip their content (for the "…" of long text); the padding
+// leaves room for the buttons' focus ring.
+.controls {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-2);
+  padding: 3px;
+}
+
+.muted {
+  color: var(--text-muted);
+}

@@ -1,4 +1,5 @@
 import styles from "./Header.module.scss";
+import { CartButton } from "@/features/cart/components/CartButton/CartButton";
 import { Navigation } from "@/navigation";
 
 export const Header = () => {
@@ -8,6 +9,7 @@ export const Header = () => {
         <Navigation>
           <Navigation.Links />
           <div className={styles.actions}>
+            <CartButton />
             <Navigation.Menu />
           </div>
         </Navigation>

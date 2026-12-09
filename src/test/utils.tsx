@@ -1,6 +1,7 @@
 import { QueryClientProvider } from "@tanstack/react-query";
 import { render } from "@testing-library/react";
 import type { ReactNode } from "react";
+import { Provider } from "react-redux";
 import {
   RouterProvider,
   createMemoryRouter,
@@ -8,6 +9,7 @@ import {
 } from "react-router-dom";
 
 import { appRoutes } from "@/app/router/appRoutes";
+import { store } from "@/app/store/store";
 import { AuthProvider } from "@/features/auth/context/AuthProvider";
 import type { AuthState, Permission } from "@/features/auth/types";
 import { mockUser, ROLE_PERMISSIONS } from "@/mocks/data";
@@ -37,13 +39,15 @@ export const loaderArgs = (
 };
 
 /**
- * Wraps `ui` in the app's providers. Tests share the app's query client,
- * like loaders do; the cache is emptied after each test (clearSession).
+ * Wraps `ui` in the app's providers. Tests share the app's query client
+ * and store, like loaders do; both are emptied after each test.
  */
 const withProviders = (ui: ReactNode) => (
-  <QueryClientProvider client={queryClient}>
-    <ToastProvider>{ui}</ToastProvider>
-  </QueryClientProvider>
+  <Provider store={store}>
+    <QueryClientProvider client={queryClient}>
+      <ToastProvider>{ui}</ToastProvider>
+    </QueryClientProvider>
+  </Provider>
 );
 
 /** Mounts the real app at `path`. Only the network is mocked (MSW). */

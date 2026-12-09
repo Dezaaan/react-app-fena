@@ -1,9 +1,11 @@
+import { store } from "@/app/store/store";
 import { accessToken } from "@/shared/api/accessToken";
 import { setUnauthorizedHandler } from "@/shared/api/httpClient";
 import { AppError } from "@/shared/errors/AppError";
 import { ERROR_CODES } from "@/shared/errors/errorCodes";
 import { queryClient } from "@/shared/query/queryClient";
 import { authApi } from "@/features/auth/api/authApi";
+import { userChanged } from "@/features/auth/authActions";
 import type { AuthResponse, AuthState } from "./types";
 
 /**
@@ -77,18 +79,22 @@ export const getSession = (): Promise<AuthState | null> => {
 };
 
 /**
- * The cache holds the logged-in user's data. Empty it whenever the user
- * changes (login, logout), so the next person on this browser never sees
- * it. Not when a session merely expires: that happens in the middle of a
+ * The cache and the cart hold the logged-in user's data. Empty them
+ * whenever the user changes (login, logout), so the next person on this
+ * browser never sees it. (A page reload restores the session without
+ * logging in, so it keeps the cart.) Not when a session merely expires: that happens in the middle of a
  * request, and emptying the cache then would cancel the request instead
  * of letting its 401 send the user to the login page. Whoever continues
  * has to log in, which empties it.
  */
-const forgetCachedData = () => queryClient.clear();
+const forgetUserData = () => {
+  queryClient.clear();
+  store.dispatch(userChanged());
+};
 
 /** After logging in: use the response instead of asking the server again. */
 export const startSession = (response: AuthResponse) => {
-  forgetCachedData();
+  forgetUserData();
   const session = toSession(response);
   sessionPromise = Promise.resolve(session);
   return session;
@@ -104,7 +110,7 @@ export const clearSession = () => {
 export const endSession = () => {
   sessionPromise = Promise.resolve(null);
   accessToken.clear();
-  forgetCachedData();
+  forgetUserData();
 };
 
 // An API request got 401: the access token expired (it lives 15 minutes).
