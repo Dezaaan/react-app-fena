@@ -10,13 +10,12 @@ import {
 
 import { appRoutes } from "@/app/router/appRoutes";
 import { store } from "@/app/store/store";
-import { AuthProvider } from "@/features/auth/context/AuthProvider";
-import type { AuthState, Permission } from "@/features/auth/types";
-import { mockUser, ROLE_PERMISSIONS } from "@/mocks/data";
+import type { Permission } from "@/features/auth/types";
+import { ROLE_PERMISSIONS } from "@/mocks/data";
 import { ToastProvider } from "@/shared/components/Toast/ToastProvider";
 import { queryClient } from "@/shared/query/queryClient";
 
-/** What the default mock user (role "user") may do. */
+/** What the default mock user (role "user") may do. For the auth tests. */
 export const testPermissions: Permission[] = ROLE_PERMISSIONS.user;
 
 /** Pages are imported (route `lazy`) on first visit, which can take a moment. */
@@ -57,26 +56,9 @@ export const renderApp = (path: string) => {
   return router;
 };
 
-/**
- * Renders `ui` inside an AuthProvider and a data router, for components
- * that use useAuth() or router hooks like useSubmit().
- */
-export const renderWithAuth = (
-  ui: ReactNode,
-  session: Partial<AuthState> = {},
-) => {
-  const { user = mockUser, permissions = testPermissions } = session;
-
-  const router = createMemoryRouter([
-    {
-      path: "*",
-      element: (
-        <AuthProvider user={user} permissions={permissions}>
-          {ui}
-        </AuthProvider>
-      ),
-    },
-  ]);
+/** Renders `ui` inside a data router, for components with links or router hooks. */
+export const renderWithRouter = (ui: ReactNode) => {
+  const router = createMemoryRouter([{ path: "*", element: ui }]);
 
   render(withProviders(<RouterProvider router={router} />));
   return router;

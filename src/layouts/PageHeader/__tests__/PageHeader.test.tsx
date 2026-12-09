@@ -15,7 +15,7 @@ const page = (component: () => React.ReactNode) => async () => ({
 const renderAt = (path: string, routes: RouteConfig[]) =>
   render(
     <RouterProvider
-      router={createMemoryRouter(buildRoutes(routes, { guarded: false }), {
+      router={createMemoryRouter(buildRoutes(routes, { inLayout: false }), {
         initialEntries: [path],
       })}
     />,

@@ -36,10 +36,7 @@ const orderError = ({ status, code, message, details }: MockOrderError) =>
 
 /** GET /products: one page, or the backend's 400 for an invalid query. */
 const productsResponse = (request: Request) => {
-  const result = queryProducts(
-    mockProducts,
-    new URL(request.url).searchParams,
-  );
+  const result = queryProducts(mockProducts, new URL(request.url).searchParams);
 
   if (result.ok) {
     return HttpResponse.json(result.page);
@@ -192,7 +189,7 @@ export const handlers = [
 
 /**
  * Failure cases, layered on top of `handlers` in a test:
- * `server.use(...scenarios["me-server-error"])`.
+ * `server.use(...scenarios["products-server-error"])`.
  */
 export const scenarios = {
   // Start logged out. Ends the mock session once, then the normal handlers
@@ -237,9 +234,9 @@ export const scenarios = {
     ),
   ],
 
-  // GET /auth/me (the profile page) fails, like any page's data could.
-  "me-server-error": [
-    http.get(apiUrl("/auth/me"), () =>
+  // GET /products (the products page) fails, like any page's data could.
+  "products-server-error": [
+    http.get(apiUrl("/products"), () =>
       apiError(500, "INTERNAL_SERVER_ERROR", "Database connection lost"),
     ),
   ],
@@ -259,12 +256,6 @@ export const scenarios = {
           },
         ),
       { once: true },
-    ),
-  ],
-
-  "me-forbidden": [
-    http.get(apiUrl("/auth/me"), () =>
-      apiError(403, "FORBIDDEN", "You do not have permission to do this"),
     ),
   ],
 };

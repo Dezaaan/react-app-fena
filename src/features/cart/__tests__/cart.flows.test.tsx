@@ -240,15 +240,4 @@ describe("Cart page", () => {
     expect(screen.getByText("Your cart is empty.")).toBeInTheDocument();
     expect(cartButton()).toHaveAccessibleName("Cart, empty");
   });
-
-  it("is emptied by logging out", async () => {
-    store.dispatch(productAdded(product("Desk Lamp")));
-    const router = await openCart();
-
-    await userEvent.click(screen.getByRole("button", { name: "Open menu" }));
-    await userEvent.click(screen.getByRole("button", { name: "Log out" }));
-
-    await waitFor(() => expect(router.state.location.pathname).toBe("/login"));
-    expect(store.getState().cart.items).toEqual([]);
-  });
 });

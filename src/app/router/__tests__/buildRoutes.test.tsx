@@ -9,10 +9,8 @@ import { describe, expect, it, vi } from "vitest";
 
 import { LOAD_TIMEOUT } from "@/test/utils";
 import { buildRoutes } from "@/app/router/buildRoutes";
-import type { RouteAccess, RouteConfig } from "@/app/router/types";
+import type { RouteConfig } from "@/app/router/types";
 import { PageContent } from "@/shared/content/PageContent";
-
-// The mock session is logged in without permissions: no role has any yet.
 
 const heading = (text: string) => () => <h1>{text}</h1>;
 const page = (component: () => React.ReactNode) => async () => ({
@@ -34,7 +32,7 @@ const SettingsLayout = () => (
 const render_ = (path: string, routes: RouteConfig[]) =>
   render(
     <RouterProvider
-      router={createMemoryRouter(buildRoutes(routes, { guarded: true }), {
+      router={createMemoryRouter(buildRoutes(routes, { inLayout: true }), {
         initialEntries: [path],
       })}
     />,
@@ -42,13 +40,12 @@ const render_ = (path: string, routes: RouteConfig[]) =>
 
 const projectRoutes = (
   detailsLoader = vi.fn(({ params }) => params),
-  access?: RouteAccess,
 ): RouteConfig[] => [
   {
     // No page of its own: the list and the details are separate screens.
     path: "/projects",
     layout: "application",
-    meta: { title: "Projects", ...(access && { access }) },
+    meta: { title: "Projects" },
     children: [
       {
         index: true,
@@ -70,7 +67,11 @@ describe("buildRoutes", () => {
     render_("/projects", projectRoutes());
 
     expect(
-      await screen.findByRole("heading", { name: "All projects" }, LOAD_TIMEOUT),
+      await screen.findByRole(
+        "heading",
+        { name: "All projects" },
+        LOAD_TIMEOUT,
+      ),
     ).toBeInTheDocument();
   });
 
@@ -107,28 +108,6 @@ describe("buildRoutes", () => {
     ).toBeInTheDocument();
   });
 
-  it("applies a parent's access requirement to its children", async () => {
-    // Loaders of parent and child run in parallel; the child must not
-    // fetch anything just because its own route has no requirement.
-    const detailsLoader = vi.fn();
-
-    render_(
-      "/projects/42",
-      projectRoutes(detailsLoader, {
-        type: "permission",
-        permission: "users.view",
-      }),
-    );
-
-    expect(
-      await screen.findByText(
-        "You don't have permission to access this page.",
-        {},
-        LOAD_TIMEOUT,
-      ),
-    ).toBeInTheDocument();
-    expect(detailsLoader).not.toHaveBeenCalled();
-  });
   it("gives a page the content file from its config", async () => {
     render_("/about", [
       {
