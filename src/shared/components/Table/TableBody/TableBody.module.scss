@@ -24,6 +24,10 @@
   }
 }
 
+.clickable {
+  cursor: pointer;
+}
+
 // Rows render in order, so this draws a line between rows but none under
 // the last one, where the table's own border already is.
 .row + .row {

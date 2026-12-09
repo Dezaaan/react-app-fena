@@ -33,6 +33,12 @@ export type TableBodyProps<T> = {
    * across pages. Default 0.
    */
   firstRowIndex?: number;
+  /**
+   * Makes each row clickable, e.g. to open its details. A mouse can click
+   * anywhere in the row; for the keyboard, put a button in one of the
+   * cells: its click reaches the row too.
+   */
+  onRowClick?: (row: T) => void;
 };
 
 export type TableColumn<T> = {
