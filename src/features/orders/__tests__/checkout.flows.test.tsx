@@ -289,7 +289,7 @@ describe("Checkout", () => {
     expect(
       await screen.findByRole("heading", { name: "Order", level: 1 }),
     ).toBeInTheDocument();
-    expect(screen.getByText("Awaiting payment")).toBeInTheDocument();
+    expect(screen.getByText("Taking payment")).toBeInTheDocument();
     expect(screen.getByText(OLIVER)).toBeInTheDocument();
     expect(total("Total payable")).toBe("£538.92");
     expect(store.getState().cart.items).toEqual([]);

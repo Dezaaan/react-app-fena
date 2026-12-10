@@ -8,6 +8,7 @@ import type {
   OrderListItem,
   OrderQuote,
   OrdersPage,
+  PaymentAttempt,
   PaymentStatus,
 } from "@/features/orders/types";
 import type { Currency } from "@/shared/utils/formatMoney";
@@ -120,6 +121,88 @@ const fail = (
 const orders = new Map<string, Order>();
 const usedCoupons = new Set<string>();
 const ordersByKey = new Map<string, string>();
+
+/** How the mock payment provider answers a charge. */
+export type MockChargeAnswer =
+  | { outcome: "paid" }
+  | { outcome: "declined"; reason: string }
+  /** The provider can't be reached: the payment stays processing. */
+  | { outcome: "no-answer" };
+
+/**
+ * How many reads of the order (GET /orders/:id) a charge stays processing
+ * for: the order page asks a couple of times before it has an answer.
+ */
+export const MOCK_CHARGE_READS = 2;
+
+/** A charge waiting for its answer, by order id. */
+const pendingCharges = new Map<
+  string,
+  { attemptId: string; answer: MockChargeAnswer; readsLeft: number }
+>();
+/** Answers for the next charges, in order; any charge after them is paid. */
+const queuedAnswers: MockChargeAnswer[] = [];
+
+/**
+ * For tests: how the next charges are answered, e.g.
+ * `answerNextCharges({ outcome: "declined", reason: "Card expired" })`.
+ */
+export const answerNextCharges = (...answers: MockChargeAnswer[]) => {
+  queuedAnswers.push(...answers);
+};
+
+let nextAttemptNumber = 0;
+
+/** Asks for a charge of the order's total, like the payments worker. */
+const startCharge = (order: Order, now: Date): Order => {
+  nextAttemptNumber += 1;
+  const attempt: PaymentAttempt = {
+    id: `00000000-0000-4000-9000-${String(nextAttemptNumber).padStart(12, "0")}`,
+    kind: "charge",
+    status: "processing",
+    amountMinor: order.totalMinor,
+    failureReason: null,
+    createdAt: now.toISOString(),
+    completedAt: null,
+  };
+
+  pendingCharges.set(order.id, {
+    attemptId: attempt.id,
+    answer: queuedAnswers.shift() ?? { outcome: "paid" },
+    readsLeft: MOCK_CHARGE_READS,
+  });
+
+  return {
+    ...order,
+    paymentStatus: "processing",
+    payments: [...order.payments, attempt],
+  };
+};
+
+/** The provider's answer saved: the attempt, and the order with it. */
+const answerCharge = (
+  order: Order,
+  attemptId: string,
+  answer: { outcome: "paid" } | { outcome: "declined"; reason: string },
+): Order => {
+  const completedAt = new Date().toISOString();
+  const payments = order.payments.map((attempt): PaymentAttempt =>
+    attempt.id !== attemptId
+      ? attempt
+      : answer.outcome === "paid"
+        ? { ...attempt, status: "succeeded", completedAt }
+        : {
+            ...attempt,
+            status: "failed",
+            failureReason: answer.reason,
+            completedAt,
+          },
+  );
+
+  return answer.outcome === "paid"
+    ? { ...order, status: "completed", paymentStatus: "paid", payments }
+    : { ...order, paymentStatus: "failed", payments };
+};
 
 const couponKey = (customerId: string, code: string) => `${customerId}:${code}`;
 
@@ -309,9 +392,10 @@ export const quoteOrder = (input: OrderInput): Result<OrderQuote> => {
 let nextOrderNumber = 0;
 
 /**
- * POST /orders: places the quoted order and uses up its coupon. A known
- * idempotency key returns its earlier order (`created: false`). Stock is
- * not taken, so the mock catalogue stays the same for every test.
+ * POST /orders: places the quoted order, uses up its coupon and asks for
+ * its payment. A known idempotency key returns its earlier order
+ * (`created: false`). Stock is not taken, so the mock catalogue stays the
+ * same for every test.
  */
 export const placeOrder = (
   input: OrderInput,
@@ -330,7 +414,7 @@ export const placeOrder = (
 
   nextOrderNumber += 1;
   const createdAt = new Date();
-  const order: Order = {
+  const placed: Order = {
     ...quote.value,
     id: `00000000-0000-4000-8000-${String(nextOrderNumber).padStart(12, "0")}`,
     status: "pending",
@@ -339,6 +423,11 @@ export const placeOrder = (
     expiresAt: new Date(createdAt.getTime() + 10 * 60_000).toISOString(),
     payments: [],
   };
+  // A coupon may take off the whole price: then there is nothing to charge.
+  const order: Order =
+    placed.totalMinor === 0
+      ? { ...placed, status: "completed", paymentStatus: "paid" }
+      : startCharge(placed, createdAt);
 
   orders.set(order.id, order);
   if (idempotencyKey) ordersByKey.set(idempotencyKey, order.id);
@@ -353,14 +442,68 @@ export const placeOrder = (
   return { ok: true, value: { order, created: true } };
 };
 
-export const findOrder = (orderId: string) => orders.get(orderId) ?? null;
+/**
+ * GET /orders/:id. Each read brings a processing charge closer to its
+ * answer, as time passing does for the real payments worker.
+ */
+export const readOrder = (orderId: string) => {
+  const order = orders.get(orderId);
+  const charge = pendingCharges.get(orderId);
 
-/** Forgets every order and used coupon; called after each test. */
+  if (
+    !order ||
+    !charge ||
+    order.paymentStatus !== "processing" ||
+    charge.answer.outcome === "no-answer"
+  ) {
+    return order ?? null;
+  }
+
+  charge.readsLeft -= 1;
+  if (charge.readsLeft > 0) return order;
+
+  pendingCharges.delete(orderId);
+  const answered = answerCharge(order, charge.attemptId, charge.answer);
+  orders.set(orderId, answered);
+  return answered;
+};
+
+/**
+ * POST /orders/:id/payments: charges a declined order again, while it
+ * still waits for payment. 409 when there is nothing to pay.
+ */
+export const retryPayment = (orderId: string): Result<Order> => {
+  const order = orders.get(orderId);
+
+  if (!order) return fail(404, "ORDER_NOT_FOUND", "Order not found");
+  if (order.status === "completed") {
+    return fail(409, "ORDER_ALREADY_PAID", "This order has already been paid");
+  }
+  if (order.status === "abandoned" || new Date(order.expiresAt) <= new Date()) {
+    return fail(409, "ORDER_EXPIRED", "This order has expired; place it again");
+  }
+  if (order.paymentStatus === "processing") {
+    return fail(
+      409,
+      "PAYMENT_IN_PROGRESS",
+      "A payment for this order is already in progress",
+    );
+  }
+
+  const retried = startCharge(order, new Date());
+  orders.set(orderId, retried);
+  return { ok: true, value: retried };
+};
+
+/** Forgets every order, used coupon and charge; called after each test. */
 export const resetMockOrders = () => {
   orders.clear();
   usedCoupons.clear();
   ordersByKey.clear();
+  pendingCharges.clear();
+  queuedAnswers.length = 0;
   nextOrderNumber = 0;
+  nextAttemptNumber = 0;
 };
 
 const PAYMENT_STATUSES: readonly string[] = [
@@ -436,12 +579,17 @@ export const listOrders = (params: URLSearchParams): Result<OrdersPage> => {
 };
 
 /**
- * For tests: changes a placed order, e.g. its payment status or when it
- * was placed.
+ * For tests: changes a placed order, e.g. its statuses, when it was placed
+ * or when it expires.
  */
 export const updateMockOrder = (
   orderId: string,
-  changes: Partial<Pick<Order, "paymentStatus" | "createdAt">>,
+  changes: Partial<
+    Pick<
+      Order,
+      "status" | "paymentStatus" | "createdAt" | "expiresAt" | "payments"
+    >
+  >,
 ) => {
   const order = orders.get(orderId);
   if (!order) throw new Error(`No mock order ${orderId}`);

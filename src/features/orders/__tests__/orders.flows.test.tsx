@@ -98,7 +98,7 @@ describe("Orders page", () => {
     expect(oliverRow.getByText("WELCOME10")).toBeVisible();
     expect(oliverRow.getByText("−£49.90")).toBeVisible();
     expect(oliverRow.getByText("£538.92")).toBeVisible();
-    expect(oliverRow.getByText("Awaiting payment")).toBeVisible();
+    expect(oliverRow.getByText("Taking payment")).toBeVisible();
 
     const seanRow = within(rowOf(seans.id));
     expect(seanRow.getByText("2")).toBeVisible();
@@ -123,7 +123,7 @@ describe("Orders page", () => {
     expect(details.getByText(formatDateTime(order.createdAt))).toBeVisible();
     expect(details.getByText(OLIVER)).toBeVisible();
     expect(details.getByText("United Kingdom")).toBeVisible();
-    expect(details.getByText("Awaiting payment")).toBeVisible();
+    expect(details.getByText("Taking payment")).toBeVisible();
     expect(details.getByText("WELCOME10").closest("dd")).toHaveTextContent(
       "WELCOME10 10% off everything, saving £55.90",
     );
