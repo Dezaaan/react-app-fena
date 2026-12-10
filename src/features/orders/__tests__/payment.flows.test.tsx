@@ -13,6 +13,7 @@ import { mockProducts } from "@/mocks/data";
 import {
   answerNextCharges,
   MOCK_CHARGE_READS,
+  MOCK_EMAIL_READS,
   placeOrder,
   readOrder,
   retryPayment,
@@ -161,19 +162,23 @@ describe("Paying for an order", () => {
     );
   });
 
-  it("stops asking for the order once the payment is answered", async () => {
+  it("stops asking for the order once it is paid and its email sent", async () => {
     const order = seedOrder();
     const reads = orderReads(order.id);
     await openOrder(order.id);
 
     await advance(PAYMENT_POLL_INTERVAL_MS);
     await notifications().findByText("Payment received");
-    const readsUntilPaid = reads.length;
+    await advance(PAYMENT_POLL_INTERVAL_MS * MOCK_EMAIL_READS);
+    await waitFor(() => {
+      expect(step("Email sent")).toHaveTextContent("Email sent, done");
+    });
+    const readsUntilSent = reads.length;
 
     await advance(PAYMENT_POLL_INTERVAL_MS * 5);
 
-    expect(readsUntilPaid).toBe(MOCK_CHARGE_READS);
-    expect(reads).toHaveLength(readsUntilPaid);
+    expect(readsUntilSent).toBe(MOCK_CHARGE_READS + MOCK_EMAIL_READS);
+    expect(reads).toHaveLength(readsUntilSent);
   });
 
   it("tells nothing new about an order answered before it was opened", async () => {
