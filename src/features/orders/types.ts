@@ -49,6 +49,17 @@ export type PaymentAttempt = {
   completedAt: string | null;
 };
 
+/**
+ * The email that confirms a paid order:
+ * - pending, sending: on its way;
+ * - sent;
+ * - dead: every try failed; the backend sends it again later.
+ */
+export type ConfirmationEmail = {
+  status: "pending" | "sending" | "sent" | "dead";
+  sentAt: string | null;
+};
+
 /** Amounts in minor units (pence, cents) of the order's currency. */
 type Amounts = {
   subtotalMinor: number;
@@ -109,6 +120,8 @@ export type Order = OrderQuote & {
   createdAt: string;
   /** Every try to charge or refund it, oldest first. */
   payments: PaymentAttempt[];
+  /** Null until the order is paid. */
+  confirmationEmail: ConfirmationEmail | null;
 };
 
 /** What both the quote and placing the order send. */

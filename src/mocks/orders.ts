@@ -201,7 +201,13 @@ const answerCharge = (
   );
 
   return answer.outcome === "paid"
-    ? { ...order, status: "completed", paymentStatus: "paid", payments }
+    ? {
+        ...order,
+        status: "completed",
+        paymentStatus: "paid",
+        payments,
+        confirmationEmail: { status: "sent", sentAt: completedAt },
+      }
     : { ...order, paymentStatus: "failed", payments };
 };
 
@@ -423,11 +429,20 @@ export const placeOrder = (
     createdAt: createdAt.toISOString(),
     expiresAt: new Date(createdAt.getTime() + 10 * 60_000).toISOString(),
     payments: [],
+    confirmationEmail: null,
   };
   // A coupon may take off the whole price: then there is nothing to charge.
   const order: Order =
     placed.totalMinor === 0
-      ? { ...placed, status: "completed", paymentStatus: "paid" }
+      ? {
+          ...placed,
+          status: "completed",
+          paymentStatus: "paid",
+          confirmationEmail: {
+            status: "sent",
+            sentAt: createdAt.toISOString(),
+          },
+        }
       : startCharge(placed, createdAt);
 
   orders.set(order.id, order);
