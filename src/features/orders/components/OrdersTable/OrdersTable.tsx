@@ -65,7 +65,7 @@ export const OrdersTable = ({ orders }: OrdersTableProps) => {
 
       <Table
         aria-label="Orders"
-        minWidth={1000}
+        minWidth={1130}
         rowCount={pagination.totalItems}
       >
         <Table.Header

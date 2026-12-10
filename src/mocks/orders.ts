@@ -8,6 +8,7 @@ import type {
   OrderListItem,
   OrderQuote,
   OrdersPage,
+  OrderStatus,
   PaymentAttempt,
   PaymentStatus,
 } from "@/features/orders/types";
@@ -506,6 +507,12 @@ export const resetMockOrders = () => {
   nextAttemptNumber = 0;
 };
 
+const ORDER_STATUSES: readonly string[] = [
+  "pending",
+  "completed",
+  "abandoned",
+] satisfies OrderStatus[];
+
 const PAYMENT_STATUSES: readonly string[] = [
   "pending",
   "processing",
@@ -532,12 +539,13 @@ const toListItem = (order: Order): OrderListItem => ({
 
 /**
  * GET /orders: newest first (ids grow with each order, so they break
- * ties), filtered by part of the email and by payment status.
+ * ties), filtered by part of the email, by status and by payment status.
  */
 export const listOrders = (params: URLSearchParams): Result<OrdersPage> => {
   const page = Number(params.get("page") ?? 1);
   const pageSize = Number(params.get("pageSize") ?? 20);
   const customer = params.get("customer")?.trim().toLowerCase();
+  const status = params.get("status");
   const paymentStatus = params.get("paymentStatus");
 
   if (
@@ -546,6 +554,7 @@ export const listOrders = (params: URLSearchParams): Result<OrdersPage> => {
     !Number.isInteger(pageSize) ||
     pageSize < 1 ||
     pageSize > 100 ||
+    (status !== null && !ORDER_STATUSES.includes(status)) ||
     (paymentStatus !== null && !PAYMENT_STATUSES.includes(paymentStatus))
   ) {
     return fail(400, "VALIDATION_ERROR", "Invalid request data");
@@ -555,6 +564,7 @@ export const listOrders = (params: URLSearchParams): Result<OrdersPage> => {
     .filter(
       (order) =>
         (!customer || order.customer.email.includes(customer)) &&
+        (!status || order.status === status) &&
         (!paymentStatus || order.paymentStatus === paymentStatus),
     )
     .sort(
