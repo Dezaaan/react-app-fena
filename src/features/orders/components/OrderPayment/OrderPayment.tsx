@@ -10,6 +10,7 @@ import {
   isPaymentSlow,
   paymentPhase,
 } from "@/features/orders/helpers/payment";
+import { useEmailToasts } from "@/features/orders/hooks/useEmailToasts";
 import { usePaymentToasts } from "@/features/orders/hooks/usePaymentToasts";
 import type { Order } from "@/features/orders/types";
 import { useModal } from "@/shared/components/Modal";
@@ -32,6 +33,7 @@ export const OrderPayment = ({ order }: OrderPaymentProps) => {
   const timeLeft = Date.parse(order.expiresAt) - now;
   const emailModal = useModal();
   usePaymentToasts(order);
+  useEmailToasts(order, emailModal.openModal);
 
   const waiting =
     phase === "awaiting" || phase === "declined" || phase === "paying";
