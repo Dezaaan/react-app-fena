@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 
 import {
+  emailPhase,
   formatCountdown,
   isPaymentSlow,
   paymentPhase,
@@ -119,5 +120,27 @@ describe("isPaymentSlow", () => {
     });
 
     expect(isPaymentSlow(paid, startedAt + SLOW_PAYMENT_MS * 2)).toBe(false);
+  });
+});
+
+describe("emailPhase", () => {
+  it.each([
+    ["pending", "sending"],
+    ["sending", "sending"],
+    ["sent", "sent"],
+    ["dead", "delayed"],
+  ] as const)("%s: %s", (status, phase) => {
+    expect(
+      emailPhase({
+        confirmationEmail: {
+          status,
+          sentAt: status === "sent" ? "2026-12-10T12:01:00.000Z" : null,
+        },
+      }),
+    ).toBe(phase);
+  });
+
+  it("has none before the order is paid", () => {
+    expect(emailPhase({ confirmationEmail: null })).toBe("none");
   });
 });

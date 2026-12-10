@@ -12,6 +12,7 @@ import type { Order, OrderInput } from "@/features/orders/types";
 import { mockProducts } from "@/mocks/data";
 import {
   answerNextCharges,
+  answerNextEmails,
   MOCK_CHARGE_READS,
   MOCK_EMAIL_READS,
   placeOrder,
@@ -179,6 +180,64 @@ describe("Paying for an order", () => {
 
     expect(readsUntilSent).toBe(MOCK_CHARGE_READS + MOCK_EMAIL_READS);
     expect(reads).toHaveLength(readsUntilSent);
+  });
+
+  it("follows the confirmation email once the order is paid", async () => {
+    const order = seedOrder();
+    await openOrder(order.id);
+    expect(step("Email sent")).toHaveTextContent("Email sent, not yet");
+
+    await advance(PAYMENT_POLL_INTERVAL_MS);
+    await notifications().findByText("Payment received");
+    expect(step("Email sent")).toHaveAttribute("aria-current", "step");
+    expect(step("Email sent")).toHaveTextContent("Sending…");
+
+    await advance(PAYMENT_POLL_INTERVAL_MS * MOCK_EMAIL_READS);
+
+    await waitFor(() => {
+      expect(step("Email sent")).toHaveTextContent(/^✓Email sent, done/);
+    });
+    const { confirmationEmail } = readOrder(order.id)!;
+    expect(step("Email sent")).toHaveTextContent(
+      formatTime(confirmationEmail!.sentAt!),
+    );
+    expect(step("Email sent")).not.toHaveAttribute("aria-current");
+  });
+
+  it("says when the confirmation email is delayed, and stops asking", async () => {
+    answerNextEmails("dead");
+    const order = seedOrder();
+    const reads = orderReads(order.id);
+    await openOrder(order.id);
+
+    await advance(PAYMENT_POLL_INTERVAL_MS * (1 + MOCK_EMAIL_READS));
+
+    await waitFor(() => {
+      expect(step("Email sent")).toHaveTextContent(
+        "Delayed, we'll send it later",
+      );
+    });
+    const readsUntilDelayed = reads.length;
+    await advance(PAYMENT_POLL_INTERVAL_MS * 5);
+
+    expect(reads).toHaveLength(readsUntilDelayed);
+    expect(step("Paid")).toHaveTextContent("Paid, done");
+  });
+
+  it("shows an email sent before the page was opened, without asking again", async () => {
+    const order = seedOrder();
+    answerCharge(order.id);
+    const sentAt = new Date().toISOString();
+    updateMockOrder(order.id, {
+      confirmationEmail: { status: "sent", sentAt },
+    });
+    const reads = orderReads(order.id);
+
+    await openOrder(order.id);
+    await advance(PAYMENT_POLL_INTERVAL_MS * 3);
+
+    expect(step("Email sent")).toHaveTextContent(formatTime(sentAt));
+    expect(reads).toHaveLength(1);
   });
 
   it("tells nothing new about an order answered before it was opened", async () => {
