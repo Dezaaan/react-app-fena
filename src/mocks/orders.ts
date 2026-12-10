@@ -333,9 +333,11 @@ export const placeOrder = (
   const order: Order = {
     ...quote.value,
     id: `00000000-0000-4000-8000-${String(nextOrderNumber).padStart(12, "0")}`,
+    status: "pending",
     paymentStatus: "pending",
     createdAt: createdAt.toISOString(),
     expiresAt: new Date(createdAt.getTime() + 10 * 60_000).toISOString(),
+    payments: [],
   };
 
   orders.set(order.id, order);
@@ -363,8 +365,11 @@ export const resetMockOrders = () => {
 
 const PAYMENT_STATUSES: readonly string[] = [
   "pending",
+  "processing",
   "paid",
+  "failed",
   "expired",
+  "refund_pending",
   "refunded",
 ] satisfies PaymentStatus[];
 
@@ -376,6 +381,7 @@ const toListItem = (order: Order): OrderListItem => ({
   itemCount: order.items.reduce((sum, item) => sum + item.quantity, 0),
   discountMinor: order.discountMinor,
   totalMinor: order.totalMinor,
+  status: order.status,
   paymentStatus: order.paymentStatus,
   expiresAt: order.expiresAt,
   createdAt: order.createdAt,

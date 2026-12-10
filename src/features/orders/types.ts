@@ -4,8 +4,50 @@ import type { Currency } from "@/shared/utils/formatMoney";
 
 export type Country = "GB" | "IE";
 
-/** pending: waiting for payment, until `expiresAt`. */
-export type PaymentStatus = "pending" | "paid" | "expired" | "refunded";
+/**
+ * The order itself: pending (waiting for payment, until `expiresAt`), then
+ * completed (paid) or abandoned (not paid in time). A refund doesn't
+ * change it.
+ */
+export type OrderStatus = "pending" | "completed" | "abandoned";
+
+/**
+ * Its money:
+ * - pending: no payment asked for yet;
+ * - processing: a charge is under way;
+ * - paid;
+ * - failed: the charge was declined; the customer may pay again;
+ * - expired: not paid in time;
+ * - refund_pending, refunded: a paid order given back.
+ */
+export type PaymentStatus =
+  | "pending"
+  | "processing"
+  | "paid"
+  | "failed"
+  | "expired"
+  | "refund_pending"
+  | "refunded";
+
+/**
+ * One try to charge the order or refund it.
+ * - requested: waiting for the payments worker;
+ * - processing: the worker is asking the payment provider;
+ * - succeeded, failed: the provider's answer;
+ * - dead: the provider couldn't be reached on any retry; it is sent again
+ *   once it is back.
+ */
+export type PaymentAttempt = {
+  id: string;
+  kind: "charge" | "refund";
+  status: "requested" | "processing" | "succeeded" | "failed" | "dead";
+  amountMinor: number;
+  /** Why the provider declined, e.g. "Insufficient funds"; null unless failed. */
+  failureReason: string | null;
+  createdAt: string;
+  /** When the provider answered. */
+  completedAt: string | null;
+};
 
 /** Amounts in minor units (pence, cents) of the order's currency. */
 type Amounts = {
@@ -60,10 +102,13 @@ export type OrderQuote = Amounts & {
 /** A placed order, as POST /orders and GET /orders/:id return it. */
 export type Order = OrderQuote & {
   id: string;
+  status: OrderStatus;
   paymentStatus: PaymentStatus;
   /** ISO date-time when an unpaid order expires. */
   expiresAt: string;
   createdAt: string;
+  /** Every try to charge or refund it, oldest first. */
+  payments: PaymentAttempt[];
 };
 
 /** What both the quote and placing the order send. */
@@ -83,6 +128,7 @@ export type OrderListItem = {
   itemCount: number;
   discountMinor: number;
   totalMinor: number;
+  status: OrderStatus;
   paymentStatus: PaymentStatus;
   expiresAt: string;
   createdAt: string;
@@ -95,6 +141,7 @@ export type OrdersQuery = {
   pageSize?: number;
   /** Part of the customer's email, any case. */
   customer?: string;
+  status?: OrderStatus;
   paymentStatus?: PaymentStatus;
 };
 

@@ -4,6 +4,7 @@ import { ROUTES } from "@/app/router/routes";
 import type {
   AppliedCoupon,
   Country,
+  OrderStatus,
   PaymentStatus,
 } from "@/features/orders/types";
 
@@ -12,10 +13,19 @@ export const COUNTRY_NAMES: Record<Country, string> = {
   IE: "Ireland",
 };
 
+export const ORDER_STATUS_LABELS: Record<OrderStatus, string> = {
+  pending: "Pending",
+  completed: "Completed",
+  abandoned: "Abandoned",
+};
+
 export const PAYMENT_STATUS_LABELS: Record<PaymentStatus, string> = {
   pending: "Awaiting payment",
+  processing: "Taking payment",
   paid: "Paid",
+  failed: "Declined",
   expired: "Expired",
+  refund_pending: "Refunding",
   refunded: "Refunded",
 };
 
