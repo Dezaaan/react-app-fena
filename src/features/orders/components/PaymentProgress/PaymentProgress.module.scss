@@ -74,14 +74,9 @@
   }
 }
 
-.upcoming .label,
-.soon .label {
+.upcoming .label {
   font-weight: 400;
   color: var(--text-muted);
-}
-
-.soon {
-  opacity: 0.6;
 }
 
 // Read out, not shown.

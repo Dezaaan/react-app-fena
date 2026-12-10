@@ -132,7 +132,7 @@ describe("Paying for an order", () => {
     expect(step("Paying")).toHaveAttribute("aria-current", "step");
     expect(step("Paying")).toHaveTextContent("Taking payment…");
     expect(step("Paid")).toHaveTextContent("Paid, not yet");
-    expect(step("Email sent")).toHaveTextContent("Coming soon");
+    expect(step("Email sent")).toHaveTextContent("Email sent, not yet");
 
     await advance(PAYMENT_POLL_INTERVAL_MS * MOCK_CHARGE_READS);
 
