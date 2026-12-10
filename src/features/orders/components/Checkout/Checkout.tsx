@@ -55,7 +55,7 @@ type CheckoutStepsProps = {
 
 /**
  * The checkout of a verified customer: their details, a coupon to choose,
- * then a review of the prices with Place order.
+ * then a review of the prices with Place and Pay.
  *
  * The backend prices the order again whenever the cart or coupon changes,
  * so the review shows exactly what placing it will charge, and a coupon
@@ -126,11 +126,21 @@ const CheckoutSteps = ({ customer, items }: CheckoutStepsProps) => {
       void queryClient.invalidateQueries({ queryKey: ordersKeys.lists() });
       void queryClient.invalidateQueries({ queryKey: productsKeys.all });
 
-      toast.show({
-        tone: "success",
-        title: "Order placed",
-        description: `${formatMoney(order.totalMinor, order.currency)} awaiting payment.`,
-      });
+      // Paying is one click for the customer, but the charge is answered
+      // later: the order's page follows it.
+      toast.show(
+        order.paymentStatus === "paid"
+          ? {
+              tone: "success",
+              title: "Order placed",
+              description: "The coupon covers it all: nothing to pay.",
+            }
+          : {
+              tone: "info",
+              title: "Order placed, taking payment",
+              description: `${formatMoney(order.totalMinor, order.currency)}. This page shows when it's paid.`,
+            },
+      );
 
       // Replaced, so Back doesn't return to a checkout with no cart.
       await navigate(orderPath(order.id), { replace: true });
@@ -261,8 +271,8 @@ const CheckoutSteps = ({ customer, items }: CheckoutStepsProps) => {
             {isPlacing
               ? "Placing order…"
               : prices
-                ? `Place order · ${formatMoney(prices.totalMinor, prices.currency)}`
-                : "Place order"}
+                ? `Place and Pay · ${formatMoney(prices.totalMinor, prices.currency)}`
+                : "Place and Pay"}
           </Button>
         </div>
       </section>

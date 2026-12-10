@@ -58,7 +58,8 @@ const total = (label: string) =>
   within(screen.getByRole("region", { name: "Totals" })).getByText(label)
     .nextSibling?.textContent;
 
-const placeButton = () => screen.getByRole("button", { name: /^Place order/ });
+const placeButton = () =>
+  screen.getByRole("button", { name: /^Place and Pay/ });
 
 const totals = () => screen.findByRole("region", { name: "Totals" });
 
@@ -120,7 +121,7 @@ describe("Checkout", () => {
       expect(total("Subtotal")).toBe("£59.98");
       expect(total("VAT (20%)")).toBe("£12.00");
       expect(total("Total payable")).toBe("£71.98");
-      expect(placeButton()).toHaveTextContent("Place order · £71.98");
+      expect(placeButton()).toHaveTextContent("Place and Pay · £71.98");
     });
   });
 
@@ -278,7 +279,7 @@ describe("Checkout", () => {
     await totals();
     await chooseCoupon("WELCOME10 — 10% off everything");
     await waitFor(() =>
-      expect(placeButton()).toHaveTextContent("Place order · £538.92"),
+      expect(placeButton()).toHaveTextContent("Place and Pay · £538.92"),
     );
 
     await userEvent.click(placeButton());

@@ -255,7 +255,7 @@ export const scenarios = {
   ],
 
   // Someone else bought the last Oak Dining Tables between the review and
-  // Place order.
+  // Place and Pay.
   "order-out-of-stock": [
     http.post(
       apiUrl("/orders"),
