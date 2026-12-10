@@ -217,6 +217,12 @@ describe("Paying for an order", () => {
         "Delayed, we'll send it later",
       );
     });
+    expect(
+      notifications().getByText("Confirmation email delayed"),
+    ).toBeVisible();
+    expect(
+      within(step("Email sent")).queryByRole("button", { name: "View email" }),
+    ).toBeNull();
     const readsUntilDelayed = reads.length;
     await advance(PAYMENT_POLL_INTERVAL_MS * 5);
 
@@ -238,6 +244,81 @@ describe("Paying for an order", () => {
 
     expect(step("Email sent")).toHaveTextContent(formatTime(sentAt));
     expect(reads).toHaveLength(1);
+  });
+
+  it("says when the confirmation email is sent, and opens it from the toast", async () => {
+    const order = seedOrder();
+    await openOrder(order.id);
+
+    await advance(PAYMENT_POLL_INTERVAL_MS * (1 + MOCK_EMAIL_READS));
+
+    const sent = await notifications().findByText("Confirmation email sent");
+    const toast = sent.closest<HTMLElement>("[role=status]")!;
+    expect(toast).toHaveTextContent(`Sent to ${OLIVER}.`);
+
+    await user.click(within(toast).getByRole("button", { name: "View email" }));
+
+    const dialog = screen.getByRole("dialog", { name: "Confirmation email" });
+    const email = await within(dialog).findByRole("article", {
+      name: "Email",
+    });
+    expect(email).toHaveTextContent("Fromorders@example.com");
+    expect(email).toHaveTextContent(`To${OLIVER}`);
+    expect(email).toHaveTextContent(
+      `SubjectOrder #${order.id.slice(-8).toUpperCase()} confirmed`,
+    );
+    expect(email).toHaveTextContent(
+      `Total paid: ${formatMoney(order.totalMinor, order.currency)}`,
+    );
+    expect(
+      within(email).getByText(/^Hello,/, { normalizer: (text) => text }),
+    ).toHaveTextContent(/Oak Dining Table: 1 × /);
+
+    await user.click(within(dialog).getByRole("button", { name: "Close" }));
+    expect(screen.queryByRole("dialog")).toBeNull();
+  });
+
+  it("opens an email sent earlier from the Email sent step, with no toast", async () => {
+    const order = seedOrder();
+    answerCharge(order.id);
+    updateMockOrder(order.id, {
+      confirmationEmail: { status: "sent", sentAt: new Date().toISOString() },
+    });
+    await openOrder(order.id);
+
+    await user.click(
+      within(step("Email sent")).getByRole("button", { name: "View email" }),
+    );
+
+    const dialog = screen.getByRole("dialog", { name: "Confirmation email" });
+    expect(
+      await within(dialog).findByRole("article", { name: "Email" }),
+    ).toHaveTextContent(`To${OLIVER}`);
+    expect(notifications().queryByText("Confirmation email sent")).toBeNull();
+  });
+
+  it("says why the email can't be opened", async () => {
+    const order = seedOrder();
+    answerCharge(order.id);
+    updateMockOrder(order.id, {
+      confirmationEmail: { status: "sent", sentAt: new Date().toISOString() },
+    });
+    server.use(
+      http.get(apiUrl("/orders/:orderId/confirmation-email"), () =>
+        HttpResponse.json(
+          { error: { code: "INTERNAL_ERROR", message: "Something broke" } },
+          { status: 500 },
+        ),
+      ),
+    );
+    await openOrder(order.id);
+
+    await user.click(
+      within(step("Email sent")).getByRole("button", { name: "View email" }),
+    );
+
+    const dialog = screen.getByRole("dialog", { name: "Confirmation email" });
+    expect(await within(dialog).findByRole("alert")).toBeVisible();
   });
 
   it("tells nothing new about an order answered before it was opened", async () => {
