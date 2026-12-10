@@ -18,9 +18,17 @@ export type PaymentPhase =
   | "refunding"
   | "refunded";
 
-type PaymentFields = Pick<Order, "status" | "paymentStatus">;
+type PaymentFields = Pick<Order, "status" | "paymentStatus" | "expiresAt">;
 
-export const paymentPhase = (order: PaymentFields): PaymentPhase => {
+/**
+ * `now` (milliseconds) also counts an order past its `expiresAt` as
+ * expired before the backend marks it so. Not while a charge is under
+ * way: its answer may still arrive, and the backend still takes it.
+ */
+export const paymentPhase = (
+  order: PaymentFields,
+  now?: number,
+): PaymentPhase => {
   switch (order.paymentStatus) {
     case "processing":
       return "paying";
@@ -35,6 +43,9 @@ export const paymentPhase = (order: PaymentFields): PaymentPhase => {
     case "pending":
     case "failed":
       if (order.status === "abandoned") return "expired";
+      if (now !== undefined && now >= Date.parse(order.expiresAt)) {
+        return "expired";
+      }
       return order.paymentStatus === "failed" ? "declined" : "awaiting";
   }
 };
@@ -48,3 +59,9 @@ export const latestCharge = (
   order: Pick<Order, "payments">,
 ): PaymentAttempt | null =>
   order.payments.findLast((attempt) => attempt.kind === "charge") ?? null;
+
+/** "7:42": minutes and seconds, rounded up, so 0:00 only once it is over. */
+export const formatCountdown = (milliseconds: number) => {
+  const seconds = Math.max(Math.ceil(milliseconds / 1000), 0);
+  return `${Math.floor(seconds / 60)}:${String(seconds % 60).padStart(2, "0")}`;
+};

@@ -3,3 +3,15 @@
   flex-direction: column;
   gap: var(--space-4);
 }
+
+.countdown {
+  margin: 0;
+  font-weight: 600;
+  color: var(--text-h);
+  font-variant-numeric: tabular-nums;
+}
+
+.note {
+  margin: 0;
+  color: var(--text-muted);
+}
