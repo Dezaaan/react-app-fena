@@ -11,7 +11,12 @@ import styles from "./PaymentProgress.module.scss";
 
 type StepState = "done" | "current" | "failed" | "upcoming";
 
-type Step = { label: string; state: StepState; detail?: string };
+type Step = {
+  label: string;
+  state: StepState;
+  detail?: string;
+  action?: { label: string; onClick: () => void };
+};
 
 /** Read out with each step, since its mark and colour are only seen. */
 const STATE_TEXT: Record<StepState, string> = {
@@ -51,7 +56,7 @@ const payingStep = (order: Order, phase: PaymentPhase): Step => {
   }
 };
 
-const emailStep = (order: Order): Step => {
+const emailStep = (order: Order, onViewEmail: () => void): Step => {
   switch (emailPhase(order)) {
     case "sending":
       return { label: "Email sent", state: "current", detail: "Sending…" };
@@ -62,6 +67,7 @@ const emailStep = (order: Order): Step => {
         detail: order.confirmationEmail?.sentAt
           ? formatTime(order.confirmationEmail.sentAt)
           : undefined,
+        action: { label: "View email", onClick: onViewEmail },
       };
     // Not given up on: the backend sends it again later.
     case "delayed":
@@ -75,7 +81,11 @@ const emailStep = (order: Order): Step => {
   }
 };
 
-const stepsOf = (order: Order, phase: PaymentPhase): Step[] => {
+const stepsOf = (
+  order: Order,
+  phase: PaymentPhase,
+  onViewEmail: () => void,
+): Step[] => {
   const paidAt = isPaid(phase) ? latestCharge(order)?.completedAt : null;
 
   return [
@@ -86,19 +96,25 @@ const stepsOf = (order: Order, phase: PaymentPhase): Step[] => {
       state: isPaid(phase) ? "done" : "upcoming",
       detail: paidAt ? formatTime(paidAt) : undefined,
     },
-    emailStep(order),
+    emailStep(order, onViewEmail),
   ];
 };
 
 type PaymentProgressProps = {
   order: Order;
   phase: PaymentPhase;
+  /** Opens the confirmation email, once it is sent. */
+  onViewEmail: () => void;
 };
 
 /** The order's way from placed to paid: Placed → Paying → Paid → Email sent. */
-export const PaymentProgress = ({ order, phase }: PaymentProgressProps) => (
+export const PaymentProgress = ({
+  order,
+  phase,
+  onViewEmail,
+}: PaymentProgressProps) => (
   <ol className={styles.steps} aria-label="Payment progress">
-    {stepsOf(order, phase).map((step) => (
+    {stepsOf(order, phase, onViewEmail).map((step) => (
       <li
         key={step.label}
         className={cn(styles.step, styles[step.state])}
@@ -112,6 +128,15 @@ export const PaymentProgress = ({ order, phase }: PaymentProgressProps) => (
           <span className={styles.hidden}>, {STATE_TEXT[step.state]}</span>
         </span>
         {step.detail && <span className={styles.detail}>{step.detail}</span>}
+        {step.action && (
+          <button
+            type="button"
+            className={styles.action}
+            onClick={step.action.onClick}
+          >
+            {step.action.label}
+          </button>
+        )}
       </li>
     ))}
   </ol>

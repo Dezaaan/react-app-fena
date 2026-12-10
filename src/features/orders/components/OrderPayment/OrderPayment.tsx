@@ -1,6 +1,7 @@
 import { Link } from "react-router-dom";
 
 import { ROUTES } from "@/app/router/routes";
+import { ConfirmationEmailModal } from "@/features/orders/components/ConfirmationEmailModal/ConfirmationEmailModal";
 import { PaymentProgress } from "@/features/orders/components/PaymentProgress/PaymentProgress";
 import { RetryPayment } from "@/features/orders/components/RetryPayment/RetryPayment";
 import { formatTime } from "@/features/orders/helpers/orderLabels";
@@ -11,6 +12,7 @@ import {
 } from "@/features/orders/helpers/payment";
 import { usePaymentToasts } from "@/features/orders/hooks/usePaymentToasts";
 import type { Order } from "@/features/orders/types";
+import { useModal } from "@/shared/components/Modal";
 import { useNow } from "@/shared/hooks/useNow";
 import styles from "./OrderPayment.module.scss";
 
@@ -20,13 +22,15 @@ type OrderPaymentProps = {
 
 /**
  * The order's payment on its page: its progress, the time left to pay,
- * paying again after a decline, and a payment that is slow to answer.
+ * paying again after a decline, a payment that is slow to answer, and the
+ * confirmation email once it is sent.
  */
 export const OrderPayment = ({ order }: OrderPaymentProps) => {
   // The clock only matters while the order waits for payment.
   const now = useNow(order.status === "pending" ? 1_000 : null);
   const phase = paymentPhase(order, now);
   const timeLeft = Date.parse(order.expiresAt) - now;
+  const emailModal = useModal();
   usePaymentToasts(order);
 
   const waiting =
@@ -34,7 +38,11 @@ export const OrderPayment = ({ order }: OrderPaymentProps) => {
 
   return (
     <section aria-label="Payment" className={styles.payment}>
-      <PaymentProgress order={order} phase={phase} />
+      <PaymentProgress
+        order={order}
+        phase={phase}
+        onViewEmail={emailModal.openModal}
+      />
 
       {isPaymentSlow(order, now) && (
         <p role="status" className={styles.slow}>
@@ -59,6 +67,12 @@ export const OrderPayment = ({ order }: OrderPaymentProps) => {
           expired. <Link to={ROUTES.PRODUCTS}>Order the products again</Link>
         </p>
       )}
+
+      <ConfirmationEmailModal
+        orderId={order.id}
+        open={emailModal.isModalOpen}
+        onClose={emailModal.closeModal}
+      />
     </section>
   );
 };
