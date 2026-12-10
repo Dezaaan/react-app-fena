@@ -60,6 +60,20 @@ export type ConfirmationEmail = {
   sentAt: string | null;
 };
 
+/**
+ * GET /orders/:id/confirmation-email: the confirmation as the customer
+ * received it, read back from the simulated email server.
+ */
+export type SentEmail = {
+  id: string;
+  from: string;
+  to: string;
+  subject: string;
+  sentAt: string;
+  /** Plain text, lines separated by "\n". */
+  text: string;
+};
+
 /** Amounts in minor units (pence, cents) of the order's currency. */
 type Amounts = {
   subtotalMinor: number;

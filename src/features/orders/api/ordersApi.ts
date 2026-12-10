@@ -6,6 +6,7 @@ import type {
   OrderQuote,
   OrdersPage,
   OrdersQuery,
+  SentEmail,
 } from "@/features/orders/types";
 
 type RequestConfig = { signal?: AbortSignal };
@@ -57,4 +58,14 @@ export const ordersApi = {
    */
   retryPayment: (orderId: string) =>
     httpClient.post<Order>(`/orders/${encodeURIComponent(orderId)}/payments`),
+
+  /**
+   * The order's confirmation email as the customer received it. 404
+   * EMAIL_NOT_SENT until it has gone out.
+   */
+  getConfirmationEmail: (orderId: string, { signal }: RequestConfig = {}) =>
+    httpClient.get<SentEmail>(
+      `/orders/${encodeURIComponent(orderId)}/confirmation-email`,
+      { signal },
+    ),
 };

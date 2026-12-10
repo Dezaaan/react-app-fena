@@ -11,6 +11,7 @@ import type {
   OrderStatus,
   PaymentAttempt,
   PaymentStatus,
+  SentEmail,
 } from "@/features/orders/types";
 import type { Currency } from "@/shared/utils/formatMoney";
 import { mockProducts } from "./data";
@@ -532,6 +533,78 @@ export const readOrder = (orderId: string) => {
   const read = followCharge(followEmail(order));
   orders.set(orderId, read);
   return read;
+};
+
+const COUNTRY_NAMES: Record<Country, string> = {
+  GB: "United Kingdom",
+  IE: "Ireland",
+};
+
+/** The backend's confirmation email for a paid order, line for line. */
+const confirmationText = (order: Order) => {
+  const money = (minor: number) =>
+    new Intl.NumberFormat("en-GB", {
+      style: "currency",
+      currency: order.currency,
+    }).format(minor / 100);
+  const { coupon } = order;
+
+  return [
+    "Hello,",
+    "",
+    `Thank you for your order. We have received your payment of ${money(order.totalMinor)}.`,
+    "",
+    `Order #${order.id.slice(-8).toUpperCase()}`,
+    `Delivery country: ${COUNTRY_NAMES[order.customer.deliveryCountry]}`,
+    "",
+    "Items (prices exclude VAT)",
+    ...order.items.map(
+      (item) =>
+        `- ${item.name}: ${item.quantity} × ${money(item.unitPriceMinor)} = ${money(item.subtotalMinor)}`,
+    ),
+    "",
+    `Subtotal: ${money(order.subtotalMinor)}`,
+    ...(coupon && order.discountMinor > 0
+      ? [
+          `Discount (${coupon.code}, ${coupon.discountPercentage}% off): -${money(order.discountMinor)}`,
+        ]
+      : []),
+    `VAT (${order.vatRate}%): ${money(order.vatMinor)}`,
+    `Total paid: ${money(order.totalMinor)}`,
+    "",
+    "Thank you for shopping with us.",
+  ].join("\n");
+};
+
+/**
+ * GET /orders/:id/confirmation-email: the email as the simulated server
+ * received it. 404 EMAIL_NOT_SENT until it has gone out.
+ */
+export const readConfirmationEmail = (orderId: string): Result<SentEmail> => {
+  const order = orders.get(orderId);
+
+  if (!order) return fail(404, "ORDER_NOT_FOUND", "Order not found");
+
+  const email = order.confirmationEmail;
+  if (email?.status !== "sent" || !email.sentAt) {
+    return fail(
+      404,
+      "EMAIL_NOT_SENT",
+      "This order's confirmation email hasn't been sent yet",
+    );
+  }
+
+  return {
+    ok: true,
+    value: {
+      id: `email-${order.id}`,
+      from: "orders@example.com",
+      to: order.customer.email,
+      subject: `Order #${order.id.slice(-8).toUpperCase()} confirmed`,
+      sentAt: email.sentAt,
+      text: confirmationText(order),
+    },
+  };
 };
 
 /**

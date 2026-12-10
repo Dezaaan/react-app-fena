@@ -20,6 +20,8 @@ export const ordersKeys = {
   list: (query: OrdersQuery) => [...ordersKeys.lists(), query] as const,
   details: () => [...ordersKeys.all, "detail"] as const,
   detail: (orderId: string) => [...ordersKeys.details(), orderId] as const,
+  confirmationEmail: (orderId: string) =>
+    [...ordersKeys.detail(orderId), "confirmation-email"] as const,
 };
 
 export const ordersQueries = {
@@ -65,5 +67,14 @@ export const ordersQueries = {
           emailPhase(order) === "sending")
           ? PAYMENT_POLL_INTERVAL_MS
           : false,
+    }),
+
+  /** The order's confirmation email; once sent, it never changes. */
+  confirmationEmail: (orderId: string) =>
+    queryOptions({
+      queryKey: ordersKeys.confirmationEmail(orderId),
+      queryFn: ({ signal }) =>
+        ordersApi.getConfirmationEmail(orderId, { signal }),
+      staleTime: Infinity,
     }),
 };
