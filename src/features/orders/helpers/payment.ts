@@ -54,6 +54,13 @@ export const paymentPhase = (
 export const isPaid = (phase: PaymentPhase) =>
   phase === "paid" || phase === "refunding" || phase === "refunded";
 
+/**
+ * How long a charge may take before it counts as slow. The backend asks a
+ * provider that doesn't answer 5 times over about 30 seconds, then waits
+ * for it to come back.
+ */
+export const SLOW_PAYMENT_MS = 30_000;
+
 /** The order's latest try to charge it, if any. */
 export const latestCharge = (
   order: Pick<Order, "payments">,
@@ -64,4 +71,22 @@ export const latestCharge = (
 export const formatCountdown = (milliseconds: number) => {
   const seconds = Math.max(Math.ceil(milliseconds / 1000), 0);
   return `${Math.floor(seconds / 60)}:${String(seconds % 60).padStart(2, "0")}`;
+};
+
+/**
+ * Whether the charge under way is taking longer than usual: the provider
+ * hasn't answered any of the backend's tries.
+ */
+export const isPaymentSlow = (
+  order: Pick<Order, "paymentStatus" | "payments">,
+  now: number,
+) => {
+  const charge = latestCharge(order);
+
+  return (
+    order.paymentStatus === "processing" &&
+    charge !== null &&
+    (charge.status === "dead" ||
+      now - Date.parse(charge.createdAt) >= SLOW_PAYMENT_MS)
+  );
 };

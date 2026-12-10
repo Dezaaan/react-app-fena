@@ -6,6 +6,7 @@ import { RetryPayment } from "@/features/orders/components/RetryPayment/RetryPay
 import { formatTime } from "@/features/orders/helpers/orderLabels";
 import {
   formatCountdown,
+  isPaymentSlow,
   paymentPhase,
 } from "@/features/orders/helpers/payment";
 import { usePaymentToasts } from "@/features/orders/hooks/usePaymentToasts";
@@ -19,7 +20,7 @@ type OrderPaymentProps = {
 
 /**
  * The order's payment on its page: its progress, the time left to pay,
- * and paying again after a decline.
+ * paying again after a decline, and a payment that is slow to answer.
  */
 export const OrderPayment = ({ order }: OrderPaymentProps) => {
   // The clock only matters while the order waits for payment.
@@ -34,6 +35,13 @@ export const OrderPayment = ({ order }: OrderPaymentProps) => {
   return (
     <section aria-label="Payment" className={styles.payment}>
       <PaymentProgress order={order} phase={phase} />
+
+      {isPaymentSlow(order, now) && (
+        <p role="status" className={styles.slow}>
+          Taking longer than usual. The payment provider hasn't answered yet; we
+          keep trying, and this page updates by itself.
+        </p>
+      )}
 
       {waiting && timeLeft > 0 && (
         <p role="timer" className={styles.countdown}>
