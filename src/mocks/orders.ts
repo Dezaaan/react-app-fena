@@ -5,6 +5,8 @@ import type {
   Order,
   OrderInput,
   OrderItem,
+  OrderEmail,
+  OrderEmailKind,
   OrderListItem,
   OrderQuote,
   OrdersPage,
@@ -162,7 +164,7 @@ export type MockEmailAnswer = "sent" | "dead";
  */
 export const MOCK_EMAIL_READS = 1;
 
-/** Emails on their way, by order id. */
+/** Emails on their way, by `emailKey`. */
 const pendingEmails = new Map<
   string,
   { answer: MockEmailAnswer; readsLeft: number }
@@ -175,15 +177,37 @@ export const answerNextEmails = (...answers: MockEmailAnswer[]) => {
   queuedEmailAnswers.push(...answers);
 };
 
-/** Saves a paid order's confirmation email, as the backend does. */
-const askForEmail = (order: Order): Order => {
-  pendingEmails.set(order.id, {
+/** Emails on their way, by order id and kind. */
+const emailKey = (orderId: string, kind: OrderEmailKind) =>
+  `${orderId}:${kind}`;
+
+/** Saves a paid or refunded order's email, as the backend does. */
+const askForEmail = (order: Order, kind: OrderEmailKind = "confirmation") => {
+  pendingEmails.set(emailKey(order.id, kind), {
     answer: queuedEmailAnswers.shift() ?? "sent",
     readsLeft: MOCK_EMAIL_READS,
   });
 
-  return { ...order, confirmationEmail: { status: "pending", sentAt: null } };
+  const pending = { status: "pending", sentAt: null } as const;
+  return kind === "confirmation"
+    ? { ...order, confirmationEmail: pending }
+    : { ...order, refundEmail: pending };
 };
+
+/** Like the backend's REFUND_WINDOW_DAYS. */
+export const MOCK_REFUND_WINDOW_MS = 14 * 24 * 60 * 60_000;
+
+/**
+ * How many reads of the order a refund stays refund_pending for, like a
+ * charge.
+ */
+export const MOCK_REFUND_READS = 2;
+
+/** A refund waiting for the provider, by order id: its attempt's id. */
+const pendingRefunds = new Map<
+  string,
+  { attemptId: string; readsLeft: number }
+>();
 
 let nextAttemptNumber = 0;
 
@@ -239,6 +263,9 @@ const answerCharge = (
         status: "completed",
         paymentStatus: "paid",
         payments,
+        refundableUntil: new Date(
+          Date.parse(completedAt) + MOCK_REFUND_WINDOW_MS,
+        ).toISOString(),
       })
     : { ...order, paymentStatus: "failed", payments };
 };
@@ -503,36 +530,66 @@ const followCharge = (order: Order): Order => {
   return answerCharge(order, charge.attemptId, charge.answer);
 };
 
-/** A confirmation email on its way one read closer to its end. */
-const followEmail = (order: Order): Order => {
-  const email = pendingEmails.get(order.id);
+/** One of the order's emails on its way, one read closer to its end. */
+const followEmail = (order: Order, kind: OrderEmailKind): Order => {
+  const key = emailKey(order.id, kind);
+  const email = pendingEmails.get(key);
 
   if (!email) return order;
 
   email.readsLeft -= 1;
   if (email.readsLeft > 0) return order;
 
-  pendingEmails.delete(order.id);
-  return {
-    ...order,
-    confirmationEmail:
-      email.answer === "sent"
-        ? { status: "sent", sentAt: new Date().toISOString() }
-        : { status: "dead", sentAt: null },
-  };
+  pendingEmails.delete(key);
+  const ended: OrderEmail =
+    email.answer === "sent"
+      ? { status: "sent", sentAt: new Date().toISOString() }
+      : { status: "dead", sentAt: null };
+
+  return kind === "confirmation"
+    ? { ...order, confirmationEmail: ended }
+    : { ...order, refundEmail: ended };
+};
+
+/** A refund one read closer to being done; then its email is asked for. */
+const followRefund = (order: Order): Order => {
+  const refund = pendingRefunds.get(order.id);
+
+  if (!refund || order.paymentStatus !== "refund_pending") return order;
+
+  refund.readsLeft -= 1;
+  if (refund.readsLeft > 0) return order;
+
+  pendingRefunds.delete(order.id);
+  const completedAt = new Date().toISOString();
+
+  return askForEmail(
+    {
+      ...order,
+      paymentStatus: "refunded",
+      payments: order.payments.map((attempt) =>
+        attempt.id === refund.attemptId
+          ? { ...attempt, status: "succeeded", completedAt }
+          : attempt,
+      ),
+    },
+    "refund",
+  );
 };
 
 /**
- * GET /orders/:id. Each read brings a processing charge closer to its
- * answer, and then the paid order's email closer to being sent, as time
- * passing does for the real workers. The email is followed first, so it
- * shows as pending for at least one read once the order is paid.
+ * GET /orders/:id. Each read brings a processing charge or a refund
+ * closer to its answer, and then the order's email closer to being sent,
+ * as time passing does for the real workers. Emails are followed first,
+ * so each shows as pending for at least one read once asked for.
  */
 export const readOrder = (orderId: string) => {
   const order = orders.get(orderId);
   if (!order) return null;
 
-  const read = followCharge(followEmail(order));
+  const read = followRefund(
+    followCharge(followEmail(followEmail(order, "confirmation"), "refund")),
+  );
   orders.set(orderId, read);
   return read;
 };
@@ -542,13 +599,16 @@ const COUNTRY_NAMES: Record<Country, string> = {
   IE: "Ireland",
 };
 
+/** Formats minor units of the order's currency, like the backend's emails. */
+const moneyOf = (order: Order) => (minor: number) =>
+  new Intl.NumberFormat("en-GB", {
+    style: "currency",
+    currency: order.currency,
+  }).format(minor / 100);
+
 /** The backend's confirmation email for a paid order, line for line. */
 const confirmationText = (order: Order) => {
-  const money = (minor: number) =>
-    new Intl.NumberFormat("en-GB", {
-      style: "currency",
-      currency: order.currency,
-    }).format(minor / 100);
+  const money = moneyOf(order);
   const { coupon } = order;
 
   return [
@@ -578,35 +638,124 @@ const confirmationText = (order: Order) => {
   ].join("\n");
 };
 
+/** The backend's refund email, line for line. */
+const refundText = (order: Order) => {
+  const amount = moneyOf(order)(order.totalMinor);
+  const number = `#${order.id.slice(-8).toUpperCase()}`;
+
+  return [
+    "Hello,",
+    "",
+    `We have refunded ${amount} for your order ${number}. Depending on your bank, it may take 5 to 10 working days to reach your account.`,
+    "",
+    `Order ${number}`,
+    `Amount refunded: ${amount}`,
+    "",
+    "Thank you for shopping with us.",
+  ].join("\n");
+};
+
 /**
- * GET /orders/:id/confirmation-email: the email as the simulated server
- * received it. 404 EMAIL_NOT_SENT until it has gone out.
+ * GET /orders/:id/confirmation-email and /refund-email: the email as the
+ * simulated server received it. 404 EMAIL_NOT_SENT until it has gone out.
  */
-export const readConfirmationEmail = (orderId: string): Result<SentEmail> => {
+export const readEmail = (
+  orderId: string,
+  kind: OrderEmailKind,
+): Result<SentEmail> => {
   const order = orders.get(orderId);
 
   if (!order) return fail(404, "ORDER_NOT_FOUND", "Order not found");
 
-  const email = order.confirmationEmail;
+  const email =
+    kind === "confirmation" ? order.confirmationEmail : order.refundEmail;
   if (email?.status !== "sent" || !email.sentAt) {
     return fail(
       404,
       "EMAIL_NOT_SENT",
-      "This order's confirmation email hasn't been sent yet",
+      `This order's ${kind} email hasn't been sent yet`,
     );
   }
+
+  const number = `#${order.id.slice(-8).toUpperCase()}`;
 
   return {
     ok: true,
     value: {
-      id: `email-${order.id}`,
+      id: `email-${kind}-${order.id}`,
       from: "orders@example.com",
       to: order.customer.email,
-      subject: `Order #${order.id.slice(-8).toUpperCase()} confirmed`,
+      subject:
+        kind === "confirmation"
+          ? `Order ${number} confirmed`
+          : `Order ${number} refunded`,
       sentAt: email.sentAt,
-      text: confirmationText(order),
+      text:
+        kind === "confirmation" ? confirmationText(order) : refundText(order),
     },
   };
+};
+
+/**
+ * POST /orders/:id/refunds: asks for the whole order's money back, within
+ * the refund window. 409 when it can't be refunded.
+ */
+export const requestRefund = (orderId: string): Result<Order> => {
+  const order = orders.get(orderId);
+
+  if (!order) return fail(404, "ORDER_NOT_FOUND", "Order not found");
+  if (order.paymentStatus === "refund_pending") {
+    return fail(
+      409,
+      "REFUND_IN_PROGRESS",
+      "A refund for this order is already in progress",
+    );
+  }
+  if (order.paymentStatus === "refunded") {
+    return fail(
+      409,
+      "ORDER_ALREADY_REFUNDED",
+      "This order has already been refunded",
+    );
+  }
+  if (order.paymentStatus !== "paid") {
+    return fail(409, "ORDER_NOT_PAID", "This order hasn't been paid");
+  }
+  if (order.totalMinor === 0) {
+    return fail(409, "NOTHING_TO_REFUND", "Nothing was charged for this order");
+  }
+  if (!order.refundableUntil || new Date(order.refundableUntil) <= new Date()) {
+    return fail(
+      409,
+      "REFUND_WINDOW_CLOSED",
+      "The time to ask for a refund has passed",
+      { refundableUntil: order.refundableUntil },
+    );
+  }
+
+  nextAttemptNumber += 1;
+  const attempt: PaymentAttempt = {
+    id: `00000000-0000-4000-9000-${String(nextAttemptNumber).padStart(12, "0")}`,
+    kind: "refund",
+    status: "processing",
+    amountMinor: order.totalMinor,
+    failureReason: null,
+    createdAt: new Date().toISOString(),
+    completedAt: null,
+  };
+  pendingRefunds.set(order.id, {
+    attemptId: attempt.id,
+    readsLeft: MOCK_REFUND_READS,
+  });
+
+  const refunding: Order = {
+    ...order,
+    paymentStatus: "refund_pending",
+    payments: [...order.payments, attempt],
+    refundableUntil: null,
+  };
+  orders.set(orderId, refunding);
+  return { ok: true, value: refunding };
 };
 
 /**
@@ -648,6 +797,7 @@ export const resetMockOrders = () => {
   queuedAnswers.length = 0;
   pendingEmails.clear();
   queuedEmailAnswers.length = 0;
+  pendingRefunds.clear();
   nextOrderNumber = 0;
   nextAttemptNumber = 0;
 };
@@ -748,6 +898,8 @@ export const updateMockOrder = (
       | "expiresAt"
       | "payments"
       | "confirmationEmail"
+      | "refundEmail"
+      | "refundableUntil"
     >
   >,
 ) => {
