@@ -50,8 +50,9 @@ const CATEGORY_FILTERS: readonly string[] = CATEGORY_FILTER_OPTIONS.map(
   (option) => option.value,
 );
 
-const AVAILABILITY_FILTERS: readonly string[] =
-  AVAILABILITY_FILTER_OPTIONS.map((option) => option.value);
+const AVAILABILITY_FILTERS: readonly string[] = AVAILABILITY_FILTER_OPTIONS.map(
+  (option) => option.value,
+);
 
 // The backend's cursors are base64url. Anything else can't be one, so it
 // isn't sent.

@@ -2,6 +2,7 @@ import { httpClient } from "@/shared/api/httpClient";
 import type {
   CheckoutCustomer,
   Order,
+  OrderEmailKind,
   OrderInput,
   OrderQuote,
   OrdersPage,
@@ -60,12 +61,25 @@ export const ordersApi = {
     httpClient.post<Order>(`/orders/${encodeURIComponent(orderId)}/payments`),
 
   /**
-   * The order's confirmation email as the customer received it. 404
+   * Asks for a refund of a paid order (202), answering with the order, its
+   * payment refund_pending. 409 ORDER_NOT_PAID, NOTHING_TO_REFUND,
+   * REFUND_IN_PROGRESS, ORDER_ALREADY_REFUNDED or REFUND_WINDOW_CLOSED when
+   * it can't be refunded.
+   */
+  requestRefund: (orderId: string) =>
+    httpClient.post<Order>(`/orders/${encodeURIComponent(orderId)}/refunds`),
+
+  /**
+   * One of the order's emails as the customer received it. 404
    * EMAIL_NOT_SENT until it has gone out.
    */
-  getConfirmationEmail: (orderId: string, { signal }: RequestConfig = {}) =>
+  getEmail: (
+    orderId: string,
+    kind: OrderEmailKind,
+    { signal }: RequestConfig = {},
+  ) =>
     httpClient.get<SentEmail>(
-      `/orders/${encodeURIComponent(orderId)}/confirmation-email`,
+      `/orders/${encodeURIComponent(orderId)}/${kind}-email`,
       { signal },
     ),
 };

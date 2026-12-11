@@ -14,7 +14,8 @@ import {
   listOrders,
   placeOrder,
   quoteOrder,
-  readConfirmationEmail,
+  readEmail,
+  requestRefund,
   readOrder,
   retryPayment,
   type MockOrderError,
@@ -200,16 +201,36 @@ export const handlers = [
       : orderError(result.error);
   }),
 
+  // 202: the refund is under way; the order's page follows it.
+  http.post(apiUrl("/orders/:orderId/refunds"), async ({ params }) => {
+    await delay(100);
+    const result = requestRefund(String(params.orderId));
+    return result.ok
+      ? HttpResponse.json(result.value, {
+          status: 202,
+          headers: { Location: `/api/v1/orders/${result.value.id}` },
+        })
+      : orderError(result.error);
+  }),
+
   http.get(
     apiUrl("/orders/:orderId/confirmation-email"),
     async ({ params }) => {
       await delay(100);
-      const result = readConfirmationEmail(String(params.orderId));
+      const result = readEmail(String(params.orderId), "confirmation");
       return result.ok
         ? HttpResponse.json(result.value)
         : orderError(result.error);
     },
   ),
+
+  http.get(apiUrl("/orders/:orderId/refund-email"), async ({ params }) => {
+    await delay(100);
+    const result = readEmail(String(params.orderId), "refund");
+    return result.ok
+      ? HttpResponse.json(result.value)
+      : orderError(result.error);
+  }),
 ];
 
 /**

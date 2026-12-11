@@ -35,7 +35,9 @@ describe("Pagination", () => {
   it("links to the neighbouring pages and marks the current one", () => {
     renderPagination(6, 20);
 
-    const nav = within(screen.getByRole("navigation", { name: "Projects pages" }));
+    const nav = within(
+      screen.getByRole("navigation", { name: "Projects pages" }),
+    );
     expect(nav.getByRole("link", { name: "Page 6" })).toHaveAttribute(
       "aria-current",
       "page",

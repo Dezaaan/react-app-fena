@@ -132,15 +132,13 @@ describe("emailPhase", () => {
   ] as const)("%s: %s", (status, phase) => {
     expect(
       emailPhase({
-        confirmationEmail: {
-          status,
-          sentAt: status === "sent" ? "2026-12-10T12:01:00.000Z" : null,
-        },
+        status,
+        sentAt: status === "sent" ? "2026-12-10T12:01:00.000Z" : null,
       }),
     ).toBe(phase);
   });
 
   it("has none before the order is paid", () => {
-    expect(emailPhase({ confirmationEmail: null })).toBe("none");
+    expect(emailPhase(null)).toBe("none");
   });
 });

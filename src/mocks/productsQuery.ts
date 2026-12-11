@@ -200,8 +200,7 @@ export const queryProducts = (
     description: trimmed(params.get("description")),
     category: (categoryParam ?? undefined) as ProductCategoryFilter | undefined,
     availability: (availabilityParam ?? undefined) as
-      | ProductAvailability
-      | undefined,
+      ProductAvailability | undefined,
   };
 
   let cursor: ProductsCursor | null = null;
@@ -256,10 +255,7 @@ export const queryProducts = (
   );
 
   const direction = sortOrder === "asc" ? 1 : -1;
-  const compare = (
-    a: { value: string | number; id: string },
-    b: typeof a,
-  ) => {
+  const compare = (a: { value: string | number; id: string }, b: typeof a) => {
     const byValue =
       typeof a.value === "number" && typeof b.value === "number"
         ? a.value - b.value

@@ -2,11 +2,16 @@ import { queryOptions } from "@tanstack/react-query";
 
 import { ordersApi } from "@/features/orders/api/ordersApi";
 import { emailPhase } from "@/features/orders/helpers/payment";
-import type { OrderInput, OrdersQuery } from "@/features/orders/types";
+import type {
+  Order,
+  OrderEmailKind,
+  OrderInput,
+  OrdersQuery,
+} from "@/features/orders/types";
 
 /**
- * How often an order is asked for again while its payment, or then its
- * confirmation email, is under way.
+ * How often an order is asked for again while its payment, its refund or
+ * one of its emails is under way.
  */
 export const PAYMENT_POLL_INTERVAL_MS = 2_000;
 
@@ -20,9 +25,16 @@ export const ordersKeys = {
   list: (query: OrdersQuery) => [...ordersKeys.lists(), query] as const,
   details: () => [...ordersKeys.all, "detail"] as const,
   detail: (orderId: string) => [...ordersKeys.details(), orderId] as const,
-  confirmationEmail: (orderId: string) =>
-    [...ordersKeys.detail(orderId), "confirmation-email"] as const,
+  email: (orderId: string, kind: OrderEmailKind) =>
+    [...ordersKeys.detail(orderId), "email", kind] as const,
 };
+
+/** Whether the backend is still working on the order. */
+const isUnderWay = (order: Order) =>
+  order.paymentStatus === "processing" ||
+  order.paymentStatus === "refund_pending" ||
+  emailPhase(order.confirmationEmail) === "sending" ||
+  emailPhase(order.refundEmail) === "sending";
 
 export const ordersQueries = {
   /** The customer checking out, by their lowercased email. */
@@ -52,29 +64,24 @@ export const ordersQueries = {
     }),
 
   /**
-   * One order. While a charge is under way it is asked for again every
-   * couple of seconds, until the payment has an answer; once paid, until
-   * its confirmation email has gone out (or is delayed, when the backend
-   * sends it much later).
+   * One order. While a charge or a refund is under way it is asked for
+   * again every couple of seconds, until it has an answer; then until its
+   * email has gone out (or is delayed, when the backend sends it much
+   * later).
    */
   detail: (orderId: string) =>
     queryOptions({
       queryKey: ordersKeys.detail(orderId),
       queryFn: ({ signal }) => ordersApi.getOrder(orderId, { signal }),
       refetchInterval: ({ state: { data: order } }) =>
-        order &&
-        (order.paymentStatus === "processing" ||
-          emailPhase(order) === "sending")
-          ? PAYMENT_POLL_INTERVAL_MS
-          : false,
+        order && isUnderWay(order) ? PAYMENT_POLL_INTERVAL_MS : false,
     }),
 
-  /** The order's confirmation email; once sent, it never changes. */
-  confirmationEmail: (orderId: string) =>
+  /** One of the order's emails; once sent, it never changes. */
+  email: (orderId: string, kind: OrderEmailKind) =>
     queryOptions({
-      queryKey: ordersKeys.confirmationEmail(orderId),
-      queryFn: ({ signal }) =>
-        ordersApi.getConfirmationEmail(orderId, { signal }),
+      queryKey: ordersKeys.email(orderId, kind),
+      queryFn: ({ signal }) => ordersApi.getEmail(orderId, kind, { signal }),
       staleTime: Infinity,
     }),
 };
