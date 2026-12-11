@@ -23,6 +23,8 @@ describe("authenticatedAppLoader", () => {
 
     expect(thrown).toBeInstanceOf(Response);
     expect(thrown.status).toBe(302);
-    expect(thrown.headers.get("Location")).toBe("/login?redirectTo=%2Fprojects");
+    expect(thrown.headers.get("Location")).toBe(
+      "/login?redirectTo=%2Fprojects",
+    );
   });
 });

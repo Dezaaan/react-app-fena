@@ -18,7 +18,9 @@ describe("NavigationItem", () => {
   it("highlights only the link of the current page", () => {
     renderAt("/projects");
 
-    expect(screen.getByRole("link", { name: "Projects" })).toHaveClass("active");
+    expect(screen.getByRole("link", { name: "Projects" })).toHaveClass(
+      "active",
+    );
     // "/" would match every page without `end`.
     expect(screen.getByRole("link", { name: "Home" })).not.toHaveClass(
       "active",
