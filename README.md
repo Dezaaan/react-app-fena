@@ -57,6 +57,21 @@ The dev server forwards `/api` to the backend, so the browser sees a single
 origin. In production, serve the frontend and API from the same parent
 domain (see the backend README).
 
+## Production image
+
+The `Dockerfile` builds the app and serves it with nginx, which also
+passes `/api` on to the API (`API_UPSTREAM`, default `api:3000`), so the
+app and the API share one origin. It is meant to be started from the
+backend, which runs the whole shop with one command:
+
+```bash
+# In nodejs-app-fena, with this repository next to it
+npm run production:up
+```
+
+The shop is then on **http://localhost:8000**. See the backend README's
+"Production-like environment" section.
+
 ## Mock API (tests)
 
 The tests answer API requests with [MSW](https://mswjs.io) in Node
