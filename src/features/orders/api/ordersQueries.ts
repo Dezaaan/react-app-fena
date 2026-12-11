@@ -1,9 +1,13 @@
 import { queryOptions } from "@tanstack/react-query";
 
 import { ordersApi } from "@/features/orders/api/ordersApi";
+import { emailPhase } from "@/features/orders/helpers/payment";
 import type { OrderInput, OrdersQuery } from "@/features/orders/types";
 
-/** How often an order is asked for again while its payment is under way. */
+/**
+ * How often an order is asked for again while its payment, or then its
+ * confirmation email, is under way.
+ */
 export const PAYMENT_POLL_INTERVAL_MS = 2_000;
 
 export const ordersKeys = {
@@ -16,6 +20,8 @@ export const ordersKeys = {
   list: (query: OrdersQuery) => [...ordersKeys.lists(), query] as const,
   details: () => [...ordersKeys.all, "detail"] as const,
   detail: (orderId: string) => [...ordersKeys.details(), orderId] as const,
+  confirmationEmail: (orderId: string) =>
+    [...ordersKeys.detail(orderId), "confirmation-email"] as const,
 };
 
 export const ordersQueries = {
@@ -47,15 +53,28 @@ export const ordersQueries = {
 
   /**
    * One order. While a charge is under way it is asked for again every
-   * couple of seconds, until the payment has an answer.
+   * couple of seconds, until the payment has an answer; once paid, until
+   * its confirmation email has gone out (or is delayed, when the backend
+   * sends it much later).
    */
   detail: (orderId: string) =>
     queryOptions({
       queryKey: ordersKeys.detail(orderId),
       queryFn: ({ signal }) => ordersApi.getOrder(orderId, { signal }),
-      refetchInterval: (query) =>
-        query.state.data?.paymentStatus === "processing"
+      refetchInterval: ({ state: { data: order } }) =>
+        order &&
+        (order.paymentStatus === "processing" ||
+          emailPhase(order) === "sending")
           ? PAYMENT_POLL_INTERVAL_MS
           : false,
+    }),
+
+  /** The order's confirmation email; once sent, it never changes. */
+  confirmationEmail: (orderId: string) =>
+    queryOptions({
+      queryKey: ordersKeys.confirmationEmail(orderId),
+      queryFn: ({ signal }) =>
+        ordersApi.getConfirmationEmail(orderId, { signal }),
+      staleTime: Infinity,
     }),
 };

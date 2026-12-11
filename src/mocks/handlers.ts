@@ -14,6 +14,7 @@ import {
   listOrders,
   placeOrder,
   quoteOrder,
+  readConfirmationEmail,
   readOrder,
   retryPayment,
   type MockOrderError,
@@ -198,6 +199,17 @@ export const handlers = [
         })
       : orderError(result.error);
   }),
+
+  http.get(
+    apiUrl("/orders/:orderId/confirmation-email"),
+    async ({ params }) => {
+      await delay(100);
+      const result = readConfirmationEmail(String(params.orderId));
+      return result.ok
+        ? HttpResponse.json(result.value)
+        : orderError(result.error);
+    },
+  ),
 ];
 
 /**

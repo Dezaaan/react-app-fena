@@ -11,6 +11,7 @@ import type {
   OrderStatus,
   PaymentAttempt,
   PaymentStatus,
+  SentEmail,
 } from "@/features/orders/types";
 import type { Currency } from "@/shared/utils/formatMoney";
 import { mockProducts } from "./data";
@@ -152,6 +153,38 @@ export const answerNextCharges = (...answers: MockChargeAnswer[]) => {
   queuedAnswers.push(...answers);
 };
 
+/** How a confirmation email ends: sent, or dead after every try failed. */
+export type MockEmailAnswer = "sent" | "dead";
+
+/**
+ * How many reads of the order a confirmation email stays pending for,
+ * once the order is paid.
+ */
+export const MOCK_EMAIL_READS = 1;
+
+/** Emails on their way, by order id. */
+const pendingEmails = new Map<
+  string,
+  { answer: MockEmailAnswer; readsLeft: number }
+>();
+/** Answers for the next emails, in order; any email after them is sent. */
+const queuedEmailAnswers: MockEmailAnswer[] = [];
+
+/** For tests: how the next confirmation emails end, e.g. `"dead"`. */
+export const answerNextEmails = (...answers: MockEmailAnswer[]) => {
+  queuedEmailAnswers.push(...answers);
+};
+
+/** Saves a paid order's confirmation email, as the backend does. */
+const askForEmail = (order: Order): Order => {
+  pendingEmails.set(order.id, {
+    answer: queuedEmailAnswers.shift() ?? "sent",
+    readsLeft: MOCK_EMAIL_READS,
+  });
+
+  return { ...order, confirmationEmail: { status: "pending", sentAt: null } };
+};
+
 let nextAttemptNumber = 0;
 
 /** Asks for a charge of the order's total, like the payments worker. */
@@ -201,7 +234,12 @@ const answerCharge = (
   );
 
   return answer.outcome === "paid"
-    ? { ...order, status: "completed", paymentStatus: "paid", payments }
+    ? askForEmail({
+        ...order,
+        status: "completed",
+        paymentStatus: "paid",
+        payments,
+      })
     : { ...order, paymentStatus: "failed", payments };
 };
 
@@ -423,11 +461,12 @@ export const placeOrder = (
     createdAt: createdAt.toISOString(),
     expiresAt: new Date(createdAt.getTime() + 10 * 60_000).toISOString(),
     payments: [],
+    confirmationEmail: null,
   };
   // A coupon may take off the whole price: then there is nothing to charge.
   const order: Order =
     placed.totalMinor === 0
-      ? { ...placed, status: "completed", paymentStatus: "paid" }
+      ? askForEmail({ ...placed, status: "completed", paymentStatus: "paid" })
       : startCharge(placed, createdAt);
 
   orders.set(order.id, order);
@@ -443,30 +482,129 @@ export const placeOrder = (
   return { ok: true, value: { order, created: true } };
 };
 
-/**
- * GET /orders/:id. Each read brings a processing charge closer to its
- * answer, as time passing does for the real payments worker.
- */
-export const readOrder = (orderId: string) => {
-  const order = orders.get(orderId);
-  const charge = pendingCharges.get(orderId);
+/** A processing charge one read closer to its answer. */
+const followCharge = (order: Order): Order => {
+  const charge = pendingCharges.get(order.id);
 
   if (
-    !order ||
     !charge ||
     order.paymentStatus !== "processing" ||
     charge.answer.outcome === "no-answer"
   ) {
-    return order ?? null;
+    return order;
   }
 
   charge.readsLeft -= 1;
   if (charge.readsLeft > 0) return order;
 
-  pendingCharges.delete(orderId);
-  const answered = answerCharge(order, charge.attemptId, charge.answer);
-  orders.set(orderId, answered);
-  return answered;
+  pendingCharges.delete(order.id);
+  return answerCharge(order, charge.attemptId, charge.answer);
+};
+
+/** A confirmation email on its way one read closer to its end. */
+const followEmail = (order: Order): Order => {
+  const email = pendingEmails.get(order.id);
+
+  if (!email) return order;
+
+  email.readsLeft -= 1;
+  if (email.readsLeft > 0) return order;
+
+  pendingEmails.delete(order.id);
+  return {
+    ...order,
+    confirmationEmail:
+      email.answer === "sent"
+        ? { status: "sent", sentAt: new Date().toISOString() }
+        : { status: "dead", sentAt: null },
+  };
+};
+
+/**
+ * GET /orders/:id. Each read brings a processing charge closer to its
+ * answer, and then the paid order's email closer to being sent, as time
+ * passing does for the real workers. The email is followed first, so it
+ * shows as pending for at least one read once the order is paid.
+ */
+export const readOrder = (orderId: string) => {
+  const order = orders.get(orderId);
+  if (!order) return null;
+
+  const read = followCharge(followEmail(order));
+  orders.set(orderId, read);
+  return read;
+};
+
+const COUNTRY_NAMES: Record<Country, string> = {
+  GB: "United Kingdom",
+  IE: "Ireland",
+};
+
+/** The backend's confirmation email for a paid order, line for line. */
+const confirmationText = (order: Order) => {
+  const money = (minor: number) =>
+    new Intl.NumberFormat("en-GB", {
+      style: "currency",
+      currency: order.currency,
+    }).format(minor / 100);
+  const { coupon } = order;
+
+  return [
+    "Hello,",
+    "",
+    `Thank you for your order. We have received your payment of ${money(order.totalMinor)}.`,
+    "",
+    `Order #${order.id.slice(-8).toUpperCase()}`,
+    `Delivery country: ${COUNTRY_NAMES[order.customer.deliveryCountry]}`,
+    "",
+    "Items (prices exclude VAT)",
+    ...order.items.map(
+      (item) =>
+        `- ${item.name}: ${item.quantity} × ${money(item.unitPriceMinor)} = ${money(item.subtotalMinor)}`,
+    ),
+    "",
+    `Subtotal: ${money(order.subtotalMinor)}`,
+    ...(coupon && order.discountMinor > 0
+      ? [
+          `Discount (${coupon.code}, ${coupon.discountPercentage}% off): -${money(order.discountMinor)}`,
+        ]
+      : []),
+    `VAT (${order.vatRate}%): ${money(order.vatMinor)}`,
+    `Total paid: ${money(order.totalMinor)}`,
+    "",
+    "Thank you for shopping with us.",
+  ].join("\n");
+};
+
+/**
+ * GET /orders/:id/confirmation-email: the email as the simulated server
+ * received it. 404 EMAIL_NOT_SENT until it has gone out.
+ */
+export const readConfirmationEmail = (orderId: string): Result<SentEmail> => {
+  const order = orders.get(orderId);
+
+  if (!order) return fail(404, "ORDER_NOT_FOUND", "Order not found");
+
+  const email = order.confirmationEmail;
+  if (email?.status !== "sent" || !email.sentAt) {
+    return fail(
+      404,
+      "EMAIL_NOT_SENT",
+      "This order's confirmation email hasn't been sent yet",
+    );
+  }
+
+  return {
+    ok: true,
+    value: {
+      id: `email-${order.id}`,
+      from: "orders@example.com",
+      to: order.customer.email,
+      subject: `Order #${order.id.slice(-8).toUpperCase()} confirmed`,
+      sentAt: email.sentAt,
+      text: confirmationText(order),
+    },
+  };
 };
 
 /**
@@ -496,13 +634,18 @@ export const retryPayment = (orderId: string): Result<Order> => {
   return { ok: true, value: retried };
 };
 
-/** Forgets every order, used coupon and charge; called after each test. */
+/**
+ * Forgets every order, used coupon, charge and email; called after each
+ * test.
+ */
 export const resetMockOrders = () => {
   orders.clear();
   usedCoupons.clear();
   ordersByKey.clear();
   pendingCharges.clear();
   queuedAnswers.length = 0;
+  pendingEmails.clear();
+  queuedEmailAnswers.length = 0;
   nextOrderNumber = 0;
   nextAttemptNumber = 0;
 };
@@ -597,7 +740,12 @@ export const updateMockOrder = (
   changes: Partial<
     Pick<
       Order,
-      "status" | "paymentStatus" | "createdAt" | "expiresAt" | "payments"
+      | "status"
+      | "paymentStatus"
+      | "createdAt"
+      | "expiresAt"
+      | "payments"
+      | "confirmationEmail"
     >
   >,
 ) => {

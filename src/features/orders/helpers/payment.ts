@@ -50,6 +50,31 @@ export const paymentPhase = (
   }
 };
 
+/**
+ * Where the paid order's confirmation email is:
+ * - none: not asked for (the order isn't paid);
+ * - sending: on its way;
+ * - sent;
+ * - delayed: every try failed so far; the backend sends it again later.
+ */
+export type EmailPhase = "none" | "sending" | "sent" | "delayed";
+
+export const emailPhase = ({
+  confirmationEmail,
+}: Pick<Order, "confirmationEmail">): EmailPhase => {
+  switch (confirmationEmail?.status) {
+    case undefined:
+      return "none";
+    case "pending":
+    case "sending":
+      return "sending";
+    case "sent":
+      return "sent";
+    case "dead":
+      return "delayed";
+  }
+};
+
 /** Whether the order has been paid for, refunded since or not. */
 export const isPaid = (phase: PaymentPhase) =>
   phase === "paid" || phase === "refunding" || phase === "refunded";

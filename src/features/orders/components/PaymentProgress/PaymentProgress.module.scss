@@ -42,6 +42,20 @@
   color: var(--text-muted);
 }
 
+// A link-like button under the detail, e.g. View email.
+.action {
+  grid-column: 2;
+  justify-self: start;
+  padding: 0;
+  font: inherit;
+  font-size: var(--font-sm);
+  color: var(--accent);
+  text-decoration: underline;
+  cursor: pointer;
+  background: none;
+  border: 0;
+}
+
 .done {
   border-top-color: var(--accent);
 
@@ -74,14 +88,9 @@
   }
 }
 
-.upcoming .label,
-.soon .label {
+.upcoming .label {
   font-weight: 400;
   color: var(--text-muted);
-}
-
-.soon {
-  opacity: 0.6;
 }
 
 // Read out, not shown.

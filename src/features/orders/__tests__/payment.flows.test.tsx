@@ -12,7 +12,9 @@ import type { Order, OrderInput } from "@/features/orders/types";
 import { mockProducts } from "@/mocks/data";
 import {
   answerNextCharges,
+  answerNextEmails,
   MOCK_CHARGE_READS,
+  MOCK_EMAIL_READS,
   placeOrder,
   readOrder,
   retryPayment,
@@ -132,7 +134,7 @@ describe("Paying for an order", () => {
     expect(step("Paying")).toHaveAttribute("aria-current", "step");
     expect(step("Paying")).toHaveTextContent("Taking payment…");
     expect(step("Paid")).toHaveTextContent("Paid, not yet");
-    expect(step("Email sent")).toHaveTextContent("Coming soon");
+    expect(step("Email sent")).toHaveTextContent("Email sent, not yet");
 
     await advance(PAYMENT_POLL_INTERVAL_MS * MOCK_CHARGE_READS);
 
@@ -161,19 +163,162 @@ describe("Paying for an order", () => {
     );
   });
 
-  it("stops asking for the order once the payment is answered", async () => {
+  it("stops asking for the order once it is paid and its email sent", async () => {
     const order = seedOrder();
     const reads = orderReads(order.id);
     await openOrder(order.id);
 
     await advance(PAYMENT_POLL_INTERVAL_MS);
     await notifications().findByText("Payment received");
-    const readsUntilPaid = reads.length;
+    await advance(PAYMENT_POLL_INTERVAL_MS * MOCK_EMAIL_READS);
+    await waitFor(() => {
+      expect(step("Email sent")).toHaveTextContent("Email sent, done");
+    });
+    const readsUntilSent = reads.length;
 
     await advance(PAYMENT_POLL_INTERVAL_MS * 5);
 
-    expect(readsUntilPaid).toBe(MOCK_CHARGE_READS);
-    expect(reads).toHaveLength(readsUntilPaid);
+    expect(readsUntilSent).toBe(MOCK_CHARGE_READS + MOCK_EMAIL_READS);
+    expect(reads).toHaveLength(readsUntilSent);
+  });
+
+  it("follows the confirmation email once the order is paid", async () => {
+    const order = seedOrder();
+    await openOrder(order.id);
+    expect(step("Email sent")).toHaveTextContent("Email sent, not yet");
+
+    await advance(PAYMENT_POLL_INTERVAL_MS);
+    await notifications().findByText("Payment received");
+    expect(step("Email sent")).toHaveAttribute("aria-current", "step");
+    expect(step("Email sent")).toHaveTextContent("Sending…");
+
+    await advance(PAYMENT_POLL_INTERVAL_MS * MOCK_EMAIL_READS);
+
+    await waitFor(() => {
+      expect(step("Email sent")).toHaveTextContent(/^✓Email sent, done/);
+    });
+    const { confirmationEmail } = readOrder(order.id)!;
+    expect(step("Email sent")).toHaveTextContent(
+      formatTime(confirmationEmail!.sentAt!),
+    );
+    expect(step("Email sent")).not.toHaveAttribute("aria-current");
+  });
+
+  it("says when the confirmation email is delayed, and stops asking", async () => {
+    answerNextEmails("dead");
+    const order = seedOrder();
+    const reads = orderReads(order.id);
+    await openOrder(order.id);
+
+    await advance(PAYMENT_POLL_INTERVAL_MS * (1 + MOCK_EMAIL_READS));
+
+    await waitFor(() => {
+      expect(step("Email sent")).toHaveTextContent(
+        "Delayed, we'll send it later",
+      );
+    });
+    expect(
+      notifications().getByText("Confirmation email delayed"),
+    ).toBeVisible();
+    expect(
+      within(step("Email sent")).queryByRole("button", { name: "View email" }),
+    ).toBeNull();
+    const readsUntilDelayed = reads.length;
+    await advance(PAYMENT_POLL_INTERVAL_MS * 5);
+
+    expect(reads).toHaveLength(readsUntilDelayed);
+    expect(step("Paid")).toHaveTextContent("Paid, done");
+  });
+
+  it("shows an email sent before the page was opened, without asking again", async () => {
+    const order = seedOrder();
+    answerCharge(order.id);
+    const sentAt = new Date().toISOString();
+    updateMockOrder(order.id, {
+      confirmationEmail: { status: "sent", sentAt },
+    });
+    const reads = orderReads(order.id);
+
+    await openOrder(order.id);
+    await advance(PAYMENT_POLL_INTERVAL_MS * 3);
+
+    expect(step("Email sent")).toHaveTextContent(formatTime(sentAt));
+    expect(reads).toHaveLength(1);
+  });
+
+  it("says when the confirmation email is sent, and opens it from the toast", async () => {
+    const order = seedOrder();
+    await openOrder(order.id);
+
+    await advance(PAYMENT_POLL_INTERVAL_MS * (1 + MOCK_EMAIL_READS));
+
+    const sent = await notifications().findByText("Confirmation email sent");
+    const toast = sent.closest<HTMLElement>("[role=status]")!;
+    expect(toast).toHaveTextContent(`Sent to ${OLIVER}.`);
+
+    await user.click(within(toast).getByRole("button", { name: "View email" }));
+
+    const dialog = screen.getByRole("dialog", { name: "Confirmation email" });
+    const email = await within(dialog).findByRole("article", {
+      name: "Email",
+    });
+    expect(email).toHaveTextContent("Fromorders@example.com");
+    expect(email).toHaveTextContent(`To${OLIVER}`);
+    expect(email).toHaveTextContent(
+      `SubjectOrder #${order.id.slice(-8).toUpperCase()} confirmed`,
+    );
+    expect(email).toHaveTextContent(
+      `Total paid: ${formatMoney(order.totalMinor, order.currency)}`,
+    );
+    expect(
+      within(email).getByText(/^Hello,/, { normalizer: (text) => text }),
+    ).toHaveTextContent(/Oak Dining Table: 1 × /);
+
+    await user.click(within(dialog).getByRole("button", { name: "Close" }));
+    expect(screen.queryByRole("dialog")).toBeNull();
+  });
+
+  it("opens an email sent earlier from the Email sent step, with no toast", async () => {
+    const order = seedOrder();
+    answerCharge(order.id);
+    updateMockOrder(order.id, {
+      confirmationEmail: { status: "sent", sentAt: new Date().toISOString() },
+    });
+    await openOrder(order.id);
+
+    await user.click(
+      within(step("Email sent")).getByRole("button", { name: "View email" }),
+    );
+
+    const dialog = screen.getByRole("dialog", { name: "Confirmation email" });
+    expect(
+      await within(dialog).findByRole("article", { name: "Email" }),
+    ).toHaveTextContent(`To${OLIVER}`);
+    expect(notifications().queryByText("Confirmation email sent")).toBeNull();
+  });
+
+  it("says why the email can't be opened", async () => {
+    const order = seedOrder();
+    answerCharge(order.id);
+    updateMockOrder(order.id, {
+      confirmationEmail: { status: "sent", sentAt: new Date().toISOString() },
+    });
+    server.use(
+      http.get(apiUrl("/orders/:orderId/confirmation-email"), () =>
+        HttpResponse.json(
+          { error: { code: "INTERNAL_ERROR", message: "Something broke" } },
+          { status: 500 },
+        ),
+      ),
+    );
+    await openOrder(order.id);
+
+    await user.click(
+      within(step("Email sent")).getByRole("button", { name: "View email" }),
+    );
+
+    const dialog = screen.getByRole("dialog", { name: "Confirmation email" });
+    expect(await within(dialog).findByRole("alert")).toBeVisible();
   });
 
   it("tells nothing new about an order answered before it was opened", async () => {
