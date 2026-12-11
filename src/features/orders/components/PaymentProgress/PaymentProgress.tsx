@@ -57,7 +57,7 @@ const payingStep = (order: Order, phase: PaymentPhase): Step => {
 };
 
 const emailStep = (order: Order, onViewEmail: () => void): Step => {
-  switch (emailPhase(order)) {
+  switch (emailPhase(order.confirmationEmail)) {
     case "sending":
       return { label: "Email sent", state: "current", detail: "Sending…" };
     case "sent":

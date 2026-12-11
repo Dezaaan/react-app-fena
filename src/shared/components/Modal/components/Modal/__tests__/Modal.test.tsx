@@ -63,10 +63,9 @@ describe("Modal", () => {
       </Modal>,
     );
 
-    expect(screen.getByRole("dialog", { name: "Delete project" })).toHaveAttribute(
-      "aria-modal",
-      "true",
-    );
+    expect(
+      screen.getByRole("dialog", { name: "Delete project" }),
+    ).toHaveAttribute("aria-modal", "true");
   });
 
   it("closes on Escape", async () => {

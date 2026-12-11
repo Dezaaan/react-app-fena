@@ -1,4 +1,8 @@
-import type { Order, PaymentAttempt } from "@/features/orders/types";
+import type {
+  Order,
+  OrderEmail,
+  PaymentAttempt,
+} from "@/features/orders/types";
 
 /**
  * Where the order's payment is, as the customer sees it:
@@ -51,18 +55,16 @@ export const paymentPhase = (
 };
 
 /**
- * Where the paid order's confirmation email is:
- * - none: not asked for (the order isn't paid);
+ * Where one of the order's emails is:
+ * - none: not asked for (the order isn't paid, or refunded);
  * - sending: on its way;
  * - sent;
  * - delayed: every try failed so far; the backend sends it again later.
  */
 export type EmailPhase = "none" | "sending" | "sent" | "delayed";
 
-export const emailPhase = ({
-  confirmationEmail,
-}: Pick<Order, "confirmationEmail">): EmailPhase => {
-  switch (confirmationEmail?.status) {
+export const emailPhase = (email: OrderEmail | null): EmailPhase => {
+  switch (email?.status) {
     case undefined:
       return "none";
     case "pending":

@@ -50,19 +50,23 @@ export type PaymentAttempt = {
 };
 
 /**
- * The email that confirms a paid order:
+ * An email about the order, the confirmation of its payment or of its
+ * refund:
  * - pending, sending: on its way;
  * - sent;
  * - dead: every try failed; the backend sends it again later.
  */
-export type ConfirmationEmail = {
+export type OrderEmail = {
   status: "pending" | "sending" | "sent" | "dead";
   sentAt: string | null;
 };
 
+/** Which of the order's emails: the payment's or the refund's. */
+export type OrderEmailKind = "confirmation" | "refund";
+
 /**
- * GET /orders/:id/confirmation-email: the confirmation as the customer
- * received it, read back from the simulated email server.
+ * GET /orders/:id/confirmation-email and /refund-email: the email as the
+ * customer received it, read back from the simulated email server.
  */
 export type SentEmail = {
   id: string;
@@ -135,7 +139,14 @@ export type Order = OrderQuote & {
   /** Every try to charge or refund it, oldest first. */
   payments: PaymentAttempt[];
   /** Null until the order is paid. */
-  confirmationEmail: ConfirmationEmail | null;
+  confirmationEmail: OrderEmail | null;
+  /** Null until the order is refunded. */
+  refundEmail: OrderEmail | null;
+  /**
+   * ISO date-time until which the customer can ask for a refund; null when
+   * they can't (not paid, free, already refunded or too late).
+   */
+  refundableUntil: string | null;
 };
 
 /** What both the quote and placing the order send. */

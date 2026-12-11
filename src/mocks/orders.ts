@@ -462,6 +462,8 @@ export const placeOrder = (
     expiresAt: new Date(createdAt.getTime() + 10 * 60_000).toISOString(),
     payments: [],
     confirmationEmail: null,
+    refundEmail: null,
+    refundableUntil: null,
   };
   // A coupon may take off the whole price: then there is nothing to charge.
   const order: Order =

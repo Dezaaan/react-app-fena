@@ -11,7 +11,7 @@ import { useToast } from "@/shared/components/Toast/toastContext";
  */
 export const useEmailToasts = (order: Order, onViewEmail: () => void) => {
   const toast = useToast();
-  const phase = emailPhase(order);
+  const phase = emailPhase(order.confirmationEmail);
   const previousPhase = useRef(phase);
 
   useEffect(() => {

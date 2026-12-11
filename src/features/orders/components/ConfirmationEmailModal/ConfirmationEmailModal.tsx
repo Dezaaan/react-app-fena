@@ -10,7 +10,7 @@ import styles from "./ConfirmationEmailModal.module.scss";
 
 /** The email, once loaded, as an email client shows it. */
 const EmailBody = ({ orderId }: { orderId: string }) => {
-  const email = useQuery(ordersQueries.confirmationEmail(orderId));
+  const email = useQuery(ordersQueries.email(orderId, "confirmation"));
 
   if (email.data) {
     const { from, to, subject, sentAt, text } = email.data;
