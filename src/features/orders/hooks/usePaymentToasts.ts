@@ -10,8 +10,9 @@ import { formatMoney } from "@/shared/utils/formatMoney";
 
 /**
  * Tells the customer when the charge under way gets its answer: paid, or
- * declined and why. Only a change seen while watching counts, so opening
- * an order that was paid long ago shows nothing.
+ * declined and why; and when a refund under way is done. Only a change
+ * seen while watching counts, so opening an order that was paid long ago
+ * shows nothing.
  */
 export const usePaymentToasts = (order: Order) => {
   const toast = useToast();
@@ -21,6 +22,16 @@ export const usePaymentToasts = (order: Order) => {
   useEffect(() => {
     const was = previousStatus.current;
     previousStatus.current = order.paymentStatus;
+
+    if (was === "refund_pending" && order.paymentStatus === "refunded") {
+      void queryClient.invalidateQueries({ queryKey: ordersKeys.lists() });
+      toast.show({
+        tone: "success",
+        title: "Refund done",
+        description: `${formatMoney(order.totalMinor, order.currency)} given back for order ${shortOrderNumber(order.id)}.`,
+      });
+      return;
+    }
 
     if (was !== "processing" || order.paymentStatus === "processing") return;
 

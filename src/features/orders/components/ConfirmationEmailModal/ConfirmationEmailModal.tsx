@@ -5,12 +5,19 @@ import { formatDateTime } from "@/features/orders/helpers/orderLabels";
 import { Button } from "@/shared/components/Button/Button";
 import { Modal } from "@/shared/components/Modal";
 import { DEFAULT_USER_MESSAGES } from "@/shared/errors/errorCodes";
+import type { OrderEmailKind } from "@/features/orders/types";
 import { normalizeError } from "@/shared/errors/normalizeError";
 import styles from "./ConfirmationEmailModal.module.scss";
 
 /** The email, once loaded, as an email client shows it. */
-const EmailBody = ({ orderId }: { orderId: string }) => {
-  const email = useQuery(ordersQueries.email(orderId, "confirmation"));
+const EmailBody = ({
+  orderId,
+  kind,
+}: {
+  orderId: string;
+  kind: OrderEmailKind;
+}) => {
+  const email = useQuery(ordersQueries.email(orderId, kind));
 
   if (email.data) {
     const { from, to, subject, sentAt, text } = email.data;
@@ -48,26 +55,34 @@ const EmailBody = ({ orderId }: { orderId: string }) => {
   );
 };
 
+const TITLES: Record<OrderEmailKind, string> = {
+  confirmation: "Confirmation email",
+  refund: "Refund email",
+};
+
 type ConfirmationEmailModalProps = {
   orderId: string;
+  /** Which email: the payment's confirmation or the refund's. */
+  kind?: OrderEmailKind;
   open: boolean;
   onClose: () => void;
 };
 
 /**
- * The order's confirmation email in a popup, standing in for the
- * customer's inbox while emails are simulated.
+ * One of the order's emails in a popup, standing in for the customer's
+ * inbox while emails are simulated.
  */
 export const ConfirmationEmailModal = ({
   orderId,
+  kind = "confirmation",
   open,
   onClose,
 }: ConfirmationEmailModalProps) => (
   <Modal open={open} onClose={onClose}>
-    <Modal.Header>Confirmation email</Modal.Header>
+    <Modal.Header>{TITLES[kind]}</Modal.Header>
 
     <Modal.Body>
-      <EmailBody orderId={orderId} />
+      <EmailBody orderId={orderId} kind={kind} />
     </Modal.Body>
 
     <Modal.Footer>

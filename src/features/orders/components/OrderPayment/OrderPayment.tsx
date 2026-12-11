@@ -1,3 +1,4 @@
+import { useCallback, useState } from "react";
 import { Link } from "react-router-dom";
 
 import { ROUTES } from "@/app/router/routes";
@@ -12,7 +13,7 @@ import {
 } from "@/features/orders/helpers/payment";
 import { useEmailToasts } from "@/features/orders/hooks/useEmailToasts";
 import { usePaymentToasts } from "@/features/orders/hooks/usePaymentToasts";
-import type { Order } from "@/features/orders/types";
+import type { Order, OrderEmailKind } from "@/features/orders/types";
 import { useModal } from "@/shared/components/Modal";
 import { useNow } from "@/shared/hooks/useNow";
 import styles from "./OrderPayment.module.scss";
@@ -32,19 +33,30 @@ export const OrderPayment = ({ order }: OrderPaymentProps) => {
   const phase = paymentPhase(order, now);
   const timeLeft = Date.parse(order.expiresAt) - now;
   const emailModal = useModal();
+  const { openModal } = emailModal;
+  const [emailKind, setEmailKind] = useState<OrderEmailKind>("confirmation");
+  const viewEmail = useCallback(
+    (kind: OrderEmailKind) => {
+      setEmailKind(kind);
+      openModal();
+    },
+    [openModal],
+  );
+  const viewConfirmation = useCallback(
+    () => viewEmail("confirmation"),
+    [viewEmail],
+  );
+  const viewRefundEmail = useCallback(() => viewEmail("refund"), [viewEmail]);
   usePaymentToasts(order);
-  useEmailToasts(order, emailModal.openModal);
+  useEmailToasts(order, "confirmation", viewConfirmation);
+  useEmailToasts(order, "refund", viewRefundEmail);
 
   const waiting =
     phase === "awaiting" || phase === "declined" || phase === "paying";
 
   return (
     <section aria-label="Payment" className={styles.payment}>
-      <PaymentProgress
-        order={order}
-        phase={phase}
-        onViewEmail={emailModal.openModal}
-      />
+      <PaymentProgress order={order} phase={phase} onViewEmail={viewEmail} />
 
       {isPaymentSlow(order, now) && (
         <p role="status" className={styles.slow}>
@@ -72,6 +84,7 @@ export const OrderPayment = ({ order }: OrderPaymentProps) => {
 
       <ConfirmationEmailModal
         orderId={order.id}
+        kind={emailKind}
         open={emailModal.isModalOpen}
         onClose={emailModal.closeModal}
       />

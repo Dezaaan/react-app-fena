@@ -5,7 +5,12 @@ import {
   latestCharge,
   type PaymentPhase,
 } from "@/features/orders/helpers/payment";
-import type { Order } from "@/features/orders/types";
+import type {
+  Order,
+  OrderEmail,
+  OrderEmailKind,
+  PaymentAttempt,
+} from "@/features/orders/types";
 import { cn } from "@/shared/utils/cn";
 import styles from "./PaymentProgress.module.scss";
 
@@ -56,35 +61,37 @@ const payingStep = (order: Order, phase: PaymentPhase): Step => {
   }
 };
 
-const emailStep = (order: Order, onViewEmail: () => void): Step => {
-  switch (emailPhase(order.confirmationEmail)) {
+const emailStep = (
+  label: string,
+  email: OrderEmail | null,
+  onViewEmail: () => void,
+): Step => {
+  switch (emailPhase(email)) {
     case "sending":
-      return { label: "Email sent", state: "current", detail: "Sending…" };
+      return { label, state: "current", detail: "Sending…" };
     case "sent":
       return {
-        label: "Email sent",
+        label,
         state: "done",
-        detail: order.confirmationEmail?.sentAt
-          ? formatTime(order.confirmationEmail.sentAt)
-          : undefined,
+        detail: email?.sentAt ? formatTime(email.sentAt) : undefined,
         action: { label: "View email", onClick: onViewEmail },
       };
     // Not given up on: the backend sends it again later.
     case "delayed":
       return {
-        label: "Email sent",
+        label,
         state: "current",
         detail: "Delayed, we'll send it later",
       };
     case "none":
-      return { label: "Email sent", state: "upcoming" };
+      return { label, state: "upcoming" };
   }
 };
 
-const stepsOf = (
+const paymentSteps = (
   order: Order,
   phase: PaymentPhase,
-  onViewEmail: () => void,
+  onViewEmail: (kind: OrderEmailKind) => void,
 ): Step[] => {
   const paidAt = isPaid(phase) ? latestCharge(order)?.completedAt : null;
 
@@ -96,25 +103,47 @@ const stepsOf = (
       state: isPaid(phase) ? "done" : "upcoming",
       detail: paidAt ? formatTime(paidAt) : undefined,
     },
-    emailStep(order, onViewEmail),
+    emailStep("Email sent", order.confirmationEmail, () =>
+      onViewEmail("confirmation"),
+    ),
   ];
 };
 
-type PaymentProgressProps = {
-  order: Order;
-  phase: PaymentPhase;
-  /** Opens the confirmation email, once it is sent. */
-  onViewEmail: () => void;
+/** The order's latest refund, if any. */
+const latestRefund = (order: Order): PaymentAttempt | null =>
+  order.payments.findLast((attempt) => attempt.kind === "refund") ?? null;
+
+const refundSteps = (
+  order: Order,
+  phase: PaymentPhase,
+  onViewEmail: (kind: OrderEmailKind) => void,
+): Step[] => {
+  const refund = latestRefund(order);
+
+  return [
+    {
+      label: "Refund asked",
+      state: "done",
+      detail: refund ? formatTime(refund.createdAt) : undefined,
+    },
+    phase === "refunded"
+      ? {
+          label: "Refunded",
+          state: "done",
+          detail: refund?.completedAt
+            ? formatTime(refund.completedAt)
+            : undefined,
+        }
+      : { label: "Refunded", state: "current", detail: "Refunding…" },
+    emailStep("Refund email sent", order.refundEmail, () =>
+      onViewEmail("refund"),
+    ),
+  ];
 };
 
-/** The order's way from placed to paid: Placed → Paying → Paid → Email sent. */
-export const PaymentProgress = ({
-  order,
-  phase,
-  onViewEmail,
-}: PaymentProgressProps) => (
-  <ol className={styles.steps} aria-label="Payment progress">
-    {stepsOf(order, phase, onViewEmail).map((step) => (
+const Steps = ({ label, steps }: { label: string; steps: Step[] }) => (
+  <ol className={styles.steps} aria-label={label}>
+    {steps.map((step) => (
       <li
         key={step.label}
         className={cn(styles.step, styles[step.state])}
@@ -140,4 +169,35 @@ export const PaymentProgress = ({
       </li>
     ))}
   </ol>
+);
+
+type PaymentProgressProps = {
+  order: Order;
+  phase: PaymentPhase;
+  /** Opens one of the order's emails, once it is sent. */
+  onViewEmail: (kind: OrderEmailKind) => void;
+};
+
+/**
+ * The order's way from placed to paid: Placed → Paying → Paid → Email
+ * sent; then, for a refunded order, Refund asked → Refunded → Refund email
+ * sent.
+ */
+export const PaymentProgress = ({
+  order,
+  phase,
+  onViewEmail,
+}: PaymentProgressProps) => (
+  <>
+    <Steps
+      label="Payment progress"
+      steps={paymentSteps(order, phase, onViewEmail)}
+    />
+    {(phase === "refunding" || phase === "refunded") && (
+      <Steps
+        label="Refund progress"
+        steps={refundSteps(order, phase, onViewEmail)}
+      />
+    )}
+  </>
 );
