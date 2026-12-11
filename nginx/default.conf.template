@@ -1,0 +1,51 @@
+# The app and the API on one origin, so the browser needs no CORS and the
+# refresh-token cookie (SameSite=Strict, path /api/v1/auth) just works.
+# ${API_UPSTREAM} is filled in from the environment when nginx starts.
+
+# Docker's DNS. Looking the API up again every few seconds picks up copies
+# added or removed with --scale, without restarting nginx.
+resolver 127.0.0.11 valid=5s ipv6=off;
+
+upstream api {
+  zone api 64k;
+  # Sends each request to the copy with the fewest requests in progress.
+  least_conn;
+  server ${API_UPSTREAM} resolve;
+
+  # Reuses connections to the copies instead of opening one per request.
+  keepalive 64;
+  # Below Node's 5-second keep-alive timeout, so nginx never reuses a
+  # connection that the app is just closing (which would return a 502).
+  keepalive_timeout 4s;
+}
+
+server {
+  listen 80;
+
+  gzip on;
+  gzip_types text/css application/javascript application/json image/svg+xml;
+
+  location /api/ {
+    proxy_pass http://api;
+    proxy_http_version 1.1;
+    proxy_set_header Connection "";
+    proxy_set_header Host $host;
+    # The API trusts one proxy hop and reads the client IP from here.
+    proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
+    proxy_set_header X-Forwarded-Proto $scheme;
+  }
+
+  # Built files have a hash in their names, so they never change.
+  location /assets/ {
+    root /usr/share/nginx/html;
+    expires 1y;
+    add_header Cache-Control "public, immutable";
+  }
+
+  # Every other path is a page of the app: index.html, always fresh.
+  location / {
+    root /usr/share/nginx/html;
+    try_files $uri /index.html;
+    add_header Cache-Control "no-cache";
+  }
+}
