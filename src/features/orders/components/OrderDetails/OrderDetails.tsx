@@ -4,6 +4,7 @@ import {
   couponDescription,
   formatDateTime,
   formatTime,
+  ORDER_STATUS_LABELS,
   PAYMENT_STATUS_LABELS,
 } from "@/features/orders/helpers/orderLabels";
 import type { Order } from "@/features/orders/types";
@@ -15,8 +16,8 @@ type OrderDetailsProps = {
 };
 
 /**
- * Everything about a placed order: who placed it and when, its payment
- * status and coupon, then each product with its quantity and prices, and
+ * Everything about a placed order: who placed it and when, its status,
+ * payment status and coupon, then each product with its quantity and prices, and
  * the totals.
  */
 export const OrderDetails = ({ order }: OrderDetailsProps) => (
@@ -28,12 +29,19 @@ export const OrderDetails = ({ order }: OrderDetailsProps) => (
       <dt>Placed</dt>
       <dd>{formatDateTime(order.createdAt)}</dd>
 
+      <dt>Status</dt>
+      <dd>
+        <span className={styles.status}>
+          {ORDER_STATUS_LABELS[order.status]}
+        </span>
+      </dd>
+
       <dt>Payment</dt>
       <dd>
         <span className={styles.status}>
           {PAYMENT_STATUS_LABELS[order.paymentStatus]}
         </span>
-        {order.paymentStatus === "pending" && (
+        {order.status === "pending" && (
           <span className={styles.muted}>
             {" "}
             until {formatTime(order.expiresAt)}, then it expires

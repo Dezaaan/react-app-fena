@@ -1,0 +1,64 @@
+import { Link } from "react-router-dom";
+
+import { ROUTES } from "@/app/router/routes";
+import { PaymentProgress } from "@/features/orders/components/PaymentProgress/PaymentProgress";
+import { RetryPayment } from "@/features/orders/components/RetryPayment/RetryPayment";
+import { formatTime } from "@/features/orders/helpers/orderLabels";
+import {
+  formatCountdown,
+  isPaymentSlow,
+  paymentPhase,
+} from "@/features/orders/helpers/payment";
+import { usePaymentToasts } from "@/features/orders/hooks/usePaymentToasts";
+import type { Order } from "@/features/orders/types";
+import { useNow } from "@/shared/hooks/useNow";
+import styles from "./OrderPayment.module.scss";
+
+type OrderPaymentProps = {
+  order: Order;
+};
+
+/**
+ * The order's payment on its page: its progress, the time left to pay,
+ * paying again after a decline, and a payment that is slow to answer.
+ */
+export const OrderPayment = ({ order }: OrderPaymentProps) => {
+  // The clock only matters while the order waits for payment.
+  const now = useNow(order.status === "pending" ? 1_000 : null);
+  const phase = paymentPhase(order, now);
+  const timeLeft = Date.parse(order.expiresAt) - now;
+  usePaymentToasts(order);
+
+  const waiting =
+    phase === "awaiting" || phase === "declined" || phase === "paying";
+
+  return (
+    <section aria-label="Payment" className={styles.payment}>
+      <PaymentProgress order={order} phase={phase} />
+
+      {isPaymentSlow(order, now) && (
+        <p role="status" className={styles.slow}>
+          Taking longer than usual. The payment provider hasn't answered yet; we
+          keep trying, and this page updates by itself.
+        </p>
+      )}
+
+      {waiting && timeLeft > 0 && (
+        <p role="timer" className={styles.countdown}>
+          Pay within {formatCountdown(timeLeft)}
+        </p>
+      )}
+
+      {(phase === "declined" || phase === "awaiting") && (
+        <RetryPayment order={order} declined={phase === "declined"} />
+      )}
+
+      {phase === "expired" && (
+        <p className={styles.note}>
+          This order wasn't paid by {formatTime(order.expiresAt)}, so it has
+          expired. <Link to={ROUTES.PRODUCTS}>Order the products again</Link>
+        </p>
+      )}
+    </section>
+  );
+};

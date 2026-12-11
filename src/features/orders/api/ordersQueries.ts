@@ -3,6 +3,9 @@ import { queryOptions } from "@tanstack/react-query";
 import { ordersApi } from "@/features/orders/api/ordersApi";
 import type { OrderInput, OrdersQuery } from "@/features/orders/types";
 
+/** How often an order is asked for again while its payment is under way. */
+export const PAYMENT_POLL_INTERVAL_MS = 2_000;
+
 export const ordersKeys = {
   all: ["orders"] as const,
   customers: () => [...ordersKeys.all, "customer"] as const,
@@ -42,9 +45,17 @@ export const ordersQueries = {
       queryFn: ({ signal }) => ordersApi.list(query, { signal }),
     }),
 
+  /**
+   * One order. While a charge is under way it is asked for again every
+   * couple of seconds, until the payment has an answer.
+   */
   detail: (orderId: string) =>
     queryOptions({
       queryKey: ordersKeys.detail(orderId),
       queryFn: ({ signal }) => ordersApi.getOrder(orderId, { signal }),
+      refetchInterval: (query) =>
+        query.state.data?.paymentStatus === "processing"
+          ? PAYMENT_POLL_INTERVAL_MS
+          : false,
     }),
 };

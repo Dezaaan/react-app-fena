@@ -98,7 +98,7 @@ describe("Orders page", () => {
     expect(oliverRow.getByText("WELCOME10")).toBeVisible();
     expect(oliverRow.getByText("−£49.90")).toBeVisible();
     expect(oliverRow.getByText("£538.92")).toBeVisible();
-    expect(oliverRow.getByText("Awaiting payment")).toBeVisible();
+    expect(oliverRow.getByText("Taking payment")).toBeVisible();
 
     const seanRow = within(rowOf(seans.id));
     expect(seanRow.getByText("2")).toBeVisible();
@@ -123,7 +123,7 @@ describe("Orders page", () => {
     expect(details.getByText(formatDateTime(order.createdAt))).toBeVisible();
     expect(details.getByText(OLIVER)).toBeVisible();
     expect(details.getByText("United Kingdom")).toBeVisible();
-    expect(details.getByText("Awaiting payment")).toBeVisible();
+    expect(details.getByText("Taking payment")).toBeVisible();
     expect(details.getByText("WELCOME10").closest("dd")).toHaveTextContent(
       "WELCOME10 10% off everything, saving £55.90",
     );
@@ -201,7 +201,7 @@ describe("Orders page", () => {
   it("filters by payment status", async () => {
     const paid = seedOrder({ email: OLIVER, items: [OAK_TABLE] }, 2);
     seedOrder({ email: SEAN, items: [DESK_LAMPS] }, 1);
-    updateMockOrder(paid.id, { paymentStatus: "paid" });
+    updateMockOrder(paid.id, { status: "completed", paymentStatus: "paid" });
     await openOrders();
 
     await userEvent.selectOptions(
@@ -211,6 +211,75 @@ describe("Orders page", () => {
 
     await waitFor(() => expect(orderRows()).toEqual([rowOf(paid.id)]));
     expect(within(rowOf(paid.id)).getByText("Paid")).toBeVisible();
+  });
+
+  it("shows each order's status and payment status", async () => {
+    const paying = seedOrder({ email: SEAN, items: [DESK_LAMPS] }, 3);
+    const declined = seedOrder({ email: SEAN, items: [DESK_LAMPS] }, 2);
+    const paid = seedOrder({ email: OLIVER, items: [OAK_TABLE] }, 1);
+    updateMockOrder(declined.id, { paymentStatus: "failed" });
+    updateMockOrder(paid.id, { status: "completed", paymentStatus: "paid" });
+    await openOrders();
+
+    const statuses = (orderId: string) => {
+      const row = within(rowOf(orderId));
+      return [
+        row.getByText(/^(Pending|Completed|Abandoned)$/).textContent,
+        row.getByText(/^(Taking payment|Declined|Paid)$/).textContent,
+      ];
+    };
+    expect(statuses(paying.id)).toEqual(["Pending", "Taking payment"]);
+    expect(statuses(declined.id)).toEqual(["Pending", "Declined"]);
+    expect(statuses(paid.id)).toEqual(["Completed", "Paid"]);
+  });
+
+  it("filters by order status", async () => {
+    seedOrder({ email: SEAN, items: [DESK_LAMPS] }, 2);
+    const abandoned = seedOrder({ email: OLIVER, items: [OAK_TABLE] }, 1);
+    updateMockOrder(abandoned.id, {
+      status: "abandoned",
+      paymentStatus: "expired",
+    });
+    const router = await openOrders();
+
+    await userEvent.selectOptions(
+      screen.getByRole("combobox", { name: "Filter by Status" }),
+      "Abandoned",
+    );
+
+    await waitFor(() =>
+      expect(router.state.location.search).toBe("?status=abandoned"),
+    );
+    await waitFor(() => expect(orderRows()).toEqual([rowOf(abandoned.id)]));
+    expect(within(rowOf(abandoned.id)).getByText("Expired")).toBeVisible();
+  });
+
+  it("offers the new payment statuses to filter by", async () => {
+    const declined = seedOrder({ email: SEAN, items: [DESK_LAMPS] }, 2);
+    seedOrder({ email: OLIVER, items: [OAK_TABLE] }, 1);
+    updateMockOrder(declined.id, { paymentStatus: "failed" });
+    await openOrders();
+    const filter = screen.getByRole("combobox", { name: "Filter by Payment" });
+
+    expect(
+      within(filter)
+        .getAllByRole("option")
+        .map((option) => option.textContent),
+    ).toEqual(
+      expect.arrayContaining(["Taking payment", "Declined", "Refunding"]),
+    );
+
+    await userEvent.selectOptions(filter, "Declined");
+
+    await waitFor(() => expect(orderRows()).toEqual([rowOf(declined.id)]));
+  });
+
+  it("ignores a status it doesn't know in the URL", async () => {
+    const order = seedOrder({ email: SEAN, items: [DESK_LAMPS] });
+
+    await openOrders("/orders?status=toString&paymentStatus=lost");
+
+    expect(orderRows()).toEqual([rowOf(order.id)]);
   });
 
   it("pages through the orders", async () => {

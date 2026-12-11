@@ -1,9 +1,13 @@
 import {
   formatDateTime,
+  ORDER_STATUS_LABELS,
   PAYMENT_STATUS_LABELS,
   shortOrderNumber,
 } from "@/features/orders/helpers/orderLabels";
-import { PAYMENT_STATUS_FILTER_OPTIONS } from "@/features/orders/helpers/ordersQuery";
+import {
+  ORDER_STATUS_FILTER_OPTIONS,
+  PAYMENT_STATUS_FILTER_OPTIONS,
+} from "@/features/orders/helpers/ordersQuery";
 import type { OrderListItem } from "@/features/orders/types";
 import type { TableColumn } from "@/shared/components/Table/types";
 import { formatMoney } from "@/shared/utils/formatMoney";
@@ -11,8 +15,9 @@ import styles from "./OrdersTable.module.scss";
 
 const dash = <span className={styles.muted}>—</span>;
 
-// Filters run on the server: part of the customer's email, and the
-// payment status. Orders are always newest first, so nothing sorts.
+// Filters run on the server: part of the customer's email, the order's
+// status and its payment status. Orders are always newest first, so
+// nothing sorts.
 export const columns: TableColumn<OrderListItem>[] = [
   {
     id: "id",
@@ -75,6 +80,14 @@ export const columns: TableColumn<OrderListItem>[] = [
     accessor: "totalMinor",
     width: "minmax(100px, 1fr)",
     render: (_value, order) => formatMoney(order.totalMinor, order.currency),
+  },
+  {
+    id: "status",
+    header: "Status",
+    accessor: "status",
+    width: "minmax(130px, 1fr)",
+    filterOptions: ORDER_STATUS_FILTER_OPTIONS,
+    render: (_value, order) => ORDER_STATUS_LABELS[order.status],
   },
   {
     id: "paymentStatus",

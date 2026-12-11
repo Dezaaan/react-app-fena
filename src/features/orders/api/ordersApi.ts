@@ -49,4 +49,12 @@ export const ordersApi = {
     httpClient.get<Order>(`/orders/${encodeURIComponent(orderId)}`, {
       signal,
     }),
+
+  /**
+   * Charges a declined order again (202), answering with the order, its
+   * payment processing. 409 ORDER_ALREADY_PAID, ORDER_EXPIRED or
+   * PAYMENT_IN_PROGRESS when there is nothing to pay.
+   */
+  retryPayment: (orderId: string) =>
+    httpClient.post<Order>(`/orders/${encodeURIComponent(orderId)}/payments`),
 };

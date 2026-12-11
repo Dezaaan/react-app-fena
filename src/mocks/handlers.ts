@@ -11,10 +11,11 @@ import {
 } from "./data";
 import {
   findCustomer,
-  findOrder,
   listOrders,
   placeOrder,
   quoteOrder,
+  readOrder,
+  retryPayment,
   type MockOrderError,
 } from "./orders";
 import { queryProducts } from "./productsQuery";
@@ -180,10 +181,22 @@ export const handlers = [
 
   http.get(apiUrl("/orders/:orderId"), async ({ params }) => {
     await delay(100);
-    const order = findOrder(String(params.orderId));
+    const order = readOrder(String(params.orderId));
     return order
       ? HttpResponse.json(order)
       : apiError(404, "ORDER_NOT_FOUND", "Order not found");
+  }),
+
+  // 202: the charge is under way; the order's page follows it.
+  http.post(apiUrl("/orders/:orderId/payments"), async ({ params }) => {
+    await delay(100);
+    const result = retryPayment(String(params.orderId));
+    return result.ok
+      ? HttpResponse.json(result.value, {
+          status: 202,
+          headers: { Location: `/api/v1/orders/${result.value.id}` },
+        })
+      : orderError(result.error);
   }),
 ];
 
@@ -242,7 +255,7 @@ export const scenarios = {
   ],
 
   // Someone else bought the last Oak Dining Tables between the review and
-  // Place order.
+  // Place and Pay.
   "order-out-of-stock": [
     http.post(
       apiUrl("/orders"),
