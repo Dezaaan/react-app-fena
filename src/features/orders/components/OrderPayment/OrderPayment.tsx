@@ -4,6 +4,7 @@ import { Link } from "react-router-dom";
 import { ROUTES } from "@/app/router/routes";
 import { ConfirmationEmailModal } from "@/features/orders/components/ConfirmationEmailModal/ConfirmationEmailModal";
 import { PaymentProgress } from "@/features/orders/components/PaymentProgress/PaymentProgress";
+import { RequestRefund } from "@/features/orders/components/RequestRefund/RequestRefund";
 import { RetryPayment } from "@/features/orders/components/RetryPayment/RetryPayment";
 import { formatTime } from "@/features/orders/helpers/orderLabels";
 import {
@@ -24,12 +25,15 @@ type OrderPaymentProps = {
 
 /**
  * The order's payment on its page: its progress, the time left to pay,
- * paying again after a decline, a payment that is slow to answer, and the
- * confirmation email once it is sent.
+ * paying again after a decline, a payment that is slow to answer, the
+ * confirmation email once it is sent, and asking for a refund.
  */
 export const OrderPayment = ({ order }: OrderPaymentProps) => {
-  // The clock only matters while the order waits for payment.
-  const now = useNow(order.status === "pending" ? 1_000 : null);
+  // The clock only matters while the order waits for payment, or while it
+  // can be refunded (checked once a minute).
+  const now = useNow(
+    order.status === "pending" ? 1_000 : order.refundableUntil ? 60_000 : null,
+  );
   const phase = paymentPhase(order, now);
   const timeLeft = Date.parse(order.expiresAt) - now;
   const emailModal = useModal();
@@ -74,6 +78,15 @@ export const OrderPayment = ({ order }: OrderPaymentProps) => {
       {(phase === "declined" || phase === "awaiting") && (
         <RetryPayment order={order} declined={phase === "declined"} />
       )}
+
+      {phase === "paid" &&
+        order.refundableUntil &&
+        Date.parse(order.refundableUntil) > now && (
+          <RequestRefund
+            order={order}
+            refundableUntil={order.refundableUntil}
+          />
+        )}
 
       {phase === "expired" && (
         <p className={styles.note}>
